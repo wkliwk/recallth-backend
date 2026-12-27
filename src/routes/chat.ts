@@ -8,6 +8,7 @@ import { HealthProfile } from '../models/HealthProfile';
 import { CabinetItem } from '../models/CabinetItem';
 import { ExerciseSession } from '../models/ExerciseSession';
 import { MODELS } from '../config/models';
+import { escapeRegex } from '../utils/escapeRegex';
 
 const getGenAI = () => {
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
@@ -255,7 +256,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
       // Check if already exists
       const existing = await CabinetItem.findOne({
         userId: userObjectId,
-        name: { $regex: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+        name: { $regex: new RegExp(`^${escapeRegex(name)}$`, 'i') },
         active: true,
       });
       if (existing) {

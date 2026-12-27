@@ -5,6 +5,7 @@ import { adminAuth, AuthRequest } from '../middleware/auth';
 import { FoodItem, computeNutritionFlags } from '../models/FoodItem';
 import { MODELS } from '../config/models';
 import { safeFetch } from '../utils/safeFetch';
+import { escapeRegex, parseSearchParam } from '../utils/escapeRegex';
 
 const getGenAI = () => {
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
@@ -89,7 +90,12 @@ router.get('/food-db', async (req: AuthRequest, res: Response): Promise<void> =>
     if (status) filter.status = status;
     else filter.status = { $ne: 'merged' }; // exclude merged by default
     if (q) {
-      const re = new RegExp(q, 'i');
+      const search = parseSearchParam(q, 'q');
+      if (!search.ok) {
+        res.status(400).json({ success: false, data: null, error: search.error });
+        return;
+      }
+      const re = new RegExp(escapeRegex(search.value), 'i');
       filter.$or = [{ name: re }, { displayName: re }, { aliases: re }];
     }
 

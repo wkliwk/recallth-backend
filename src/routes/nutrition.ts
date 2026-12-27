@@ -9,6 +9,7 @@ import { MODELS } from '../config/models';
 import { CATEGORY_TARGETS, computePersonalisedTargets, PersonalisedFormula } from '../utils/nutritionTargets';
 import { HealthProfile, ActivityLevel } from '../models/HealthProfile';
 import { buildAiUsage } from '../utils/aiUsage';
+import { escapeRegex, parseSearchParam, MAX_SEARCH_LENGTH } from '../utils/escapeRegex';
 import { parseAiNutritionResponse } from '../utils/parseNutritionResponse';
 import { wholeFoodsLookup } from '../services/wholeFoodsRef';
 import { offLookup } from '../services/offLookup';
@@ -303,7 +304,7 @@ Input: "whey protein 1 scoop"
 
         // 1. Community DB lookup (user-contributed HK food data)
         try {
-          const normalized = item.name.trim().toLowerCase();
+          const normalized = escapeRegex(item.name.trim().toLowerCase().slice(0, MAX_SEARCH_LENGTH));
           const communityItem = await FoodItem.findOne({
             $or: [
               { name: { $regex: normalized, $options: 'i' } },
@@ -460,9 +461,14 @@ router.get('/search', async (req: AuthRequest, res: Response): Promise<void> => 
       res.status(400).json({ success: false, data: null, error: 'q (search query) is required' });
       return;
     }
+    const qCheck = parseSearchParam(q, 'q');
+    if (!qCheck.ok) {
+      res.status(400).json({ success: false, data: null, error: qCheck.error });
+      return;
+    }
 
     // ── 1. Check personal library first ──────────────────────────────
-    const normalized = q.trim().toLowerCase();
+    const normalized = escapeRegex(q.trim().toLowerCase());
     const libraryItems = await UserFoodItem.find({
       userId,
       name: { $regex: normalized, $options: 'i' },
@@ -613,8 +619,13 @@ router.get('/food-db/search', async (req: AuthRequest, res: Response): Promise<v
       res.status(400).json({ success: false, data: null, error: 'q (search query) is required' });
       return;
     }
+    const qCheck = parseSearchParam(q, 'q');
+    if (!qCheck.ok) {
+      res.status(400).json({ success: false, data: null, error: qCheck.error });
+      return;
+    }
 
-    const normalized = q.trim().toLowerCase();
+    const normalized = escapeRegex(q.trim().toLowerCase());
     const limit = Math.min(parseInt(limitStr ?? '10', 10) || 10, 20);
 
     const mongoQuery: Record<string, unknown> = {
@@ -1452,8 +1463,13 @@ router.get('/library/search', async (req: AuthRequest, res: Response): Promise<v
       res.status(400).json({ success: false, data: null, error: 'q is required' });
       return;
     }
+    const qCheck = parseSearchParam(q, 'q');
+    if (!qCheck.ok) {
+      res.status(400).json({ success: false, data: null, error: qCheck.error });
+      return;
+    }
 
-    const normalized = q.trim().toLowerCase();
+    const normalized = escapeRegex(q.trim().toLowerCase());
     const items = await UserFoodItem.find({
       userId,
       name: { $regex: normalized, $options: 'i' },

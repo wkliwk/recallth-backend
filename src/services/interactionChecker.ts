@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { ICabinetItem } from '../models/CabinetItem';
 import { MODELS } from '../config/models';
 import { getCached, setCached, deleteCached } from '../models/AiCache';
+import { escapeRegex } from '../utils/escapeRegex';
 
 export interface Interaction {
   item1: string;
@@ -36,7 +37,7 @@ function getCacheKey(itemNames: string[]): string {
  * Call this whenever a cabinet item is added, updated, or removed.
  */
 export async function invalidateInteractionCache(itemName: string): Promise<void> {
-  await deleteCached(CACHE_TYPE, itemName.toLowerCase());
+  await deleteCached(CACHE_TYPE, escapeRegex(itemName.toLowerCase()));
 }
 
 function buildItemList(items: ICabinetItem[]): string {
