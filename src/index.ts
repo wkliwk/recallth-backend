@@ -32,23 +32,27 @@ import { recommendationsRouter } from './routes/recommendations';
 import { effectsRouter } from './routes/effects';
 import { authenticate } from './middleware/auth';
 import { startReminderJob } from './services/reminderJob';
+import { configureTrustProxy, createAuthRateLimits, createAiRateLimit, createImageProxyRateLimit } from './middleware/rateLimit';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+configureTrustProxy(app);
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
 // Routes
+app.use('/auth', createAuthRateLimits()); // per IP+email limits on login/register/google/forgot/reset (before the auth routers)
+app.use(createAiRateLimit()); // per-user hourly cap on Gemini-backed endpoints
 app.use('/health', healthRouter);
 app.use('/auth', authRouter);
 app.use('/auth', authGoogleRouter);
 app.use('/profile', profileRouter);
 app.use('/profile/auto-extracted', authenticate, extractionReviewRouter);
 app.get('/version', (_req, res) => res.json({ version: process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.GIT_SHA ?? 'dev', ts: Date.now() }));
-app.use('/img', imageProxyRouter);  // image proxy — no auth (used as <img src>), at /img/image-proxy
+app.use('/img', createImageProxyRateLimit(), imageProxyRouter);  // image proxy — no auth (used as <img src>), at /img/image-proxy
 app.use('/cabinet', authenticate, cabinetRouter);
 app.use('/cabinet/interactions', authenticate, interactionsRouter);
 app.use('/chat', authenticate, chatRouter);

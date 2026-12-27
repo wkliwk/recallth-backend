@@ -65,6 +65,30 @@ After deploy: `fly status` → the URL is `https://recallth-backend.fly.dev`
 fly deploy
 ```
 
+### Rate limiting
+
+HTTP rate limits (`src/middleware/rateLimit.ts`) return `429` with a `Retry-After` header and the body
+`{ success: false, data: null, error: "Too many requests, please try again later." }`.
+
+| Scope | Limit |
+|---|---|
+| `POST /auth/login` | 10 failed attempts / 15 min per IP + email, 100 / 15 min per IP (successful logins are not counted) |
+| `POST /auth/register` | 10 / 15 min per IP + email, 20 / hour per IP |
+| `POST /auth/google` | 10 / 15 min per IP |
+| `POST /auth/forgot-password` | 5 / hour per IP + email, 20 / hour per IP |
+| `POST /auth/reset-password` | 5 / hour per IP |
+| Gemini-backed endpoints (see `AI_ROUTES` in the middleware) | 200 / hour per user (`AI_RATE_LIMIT_PER_HOUR`) |
+| Image-bearing Gemini endpoints (`/cabinet/scan`, `/identify`, `/product-image`, `/nutrition/ocr`, `/bloodwork/ocr`) | 40 / hour per user (`AI_IMAGE_RATE_LIMIT_PER_HOUR`) |
+| `GET /img/image-proxy` (public: used as `<img src>`) | 120 / minute per IP (`IMAGE_PROXY_RATE_LIMIT_PER_MIN`) |
+| `POST /chat` | 30 / hour per user (unchanged, `chatService`) |
+
+Counters are stored in the `RateLimit` collection (shared by all Fly machines, survives restarts); the image proxy
+uses an in-memory counter. Set `RATE_LIMIT_STORE=memory` to use memory everywhere.
+
+`TRUST_PROXY` (default `1`) is the number of proxy hops in front of the app, so `req.ip` is the real client IP.
+Fly.io has exactly one (fly-proxy). Change it if a CDN/proxy is added in front, otherwise all clients share one bucket
+(too low) or the IP can be spoofed via `X-Forwarded-For` (too high).
+
 ### CORS
 
 In production, `CORS_ORIGIN` should be set to the exact Vercel frontend URL (e.g. `https://recallth.vercel.app`). In development it defaults to `http://localhost:3000`.
