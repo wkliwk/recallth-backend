@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { AuthRequest } from '../middleware/auth';
 import { CabinetItem, CabinetItemType } from '../models/CabinetItem';
-import { SharedStack } from '../models/SharedStack';
+import { SharedStack, SHARE_DEFAULT_DAYS, SHARE_MAX_DAYS } from '../models/SharedStack';
 import { FamilyMember } from '../models/FamilyMember';
 import { SideEffect } from '../models/SideEffect';
 import { HealthProfile } from '../models/HealthProfile';
@@ -20,6 +20,7 @@ import { normalizeIdentify } from '../utils/identify';
 import { pickProductImage, ImageChooser } from '../utils/pageImage';
 import { parseReferences, buildReferences, Reference, MAX_REFERENCES } from '../utils/references';
 import { normalizeDoseFields, composeLegacyDosage } from '../utils/dose';
+import { logError } from '../utils/logger';
 import { getCached, setCached } from '../models/AiCache';
 
 async function resolveScopedUserId(
@@ -493,32 +494,77 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
   }
 });
 
-// POST /cabinet/share — create shareable link for active stack
+// POST /cabinet/share — create shareable link for active stack (128-bit token, expires, revocable)
 router.post('/share', async (req: AuthRequest, res: Response): Promise<void> => {
-  const token = crypto.randomBytes(6).toString('hex'); // 12-char hex
-  await SharedStack.create({ token, userId: req.userId });
+  try {
+    const { expiresInDays } = (req.body ?? {}) as { expiresInDays?: unknown };
+    let days = SHARE_DEFAULT_DAYS;
+    if (expiresInDays !== undefined) {
+      if (typeof expiresInDays !== 'number' || !Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > SHARE_MAX_DAYS) {
+        res.status(400).json({ success: false, error: `expiresInDays must be an integer between 1 and ${SHARE_MAX_DAYS}`, data: null });
+        return;
+      }
+      days = expiresInDays;
+    }
 
-  const frontendUrl = process.env.FRONTEND_URL ?? 'https://recallth-web.vercel.app';
-  const shareUrl = `${frontendUrl}/shared-stack/${token}`;
+    const token = crypto.randomBytes(16).toString('hex'); // 128 bits, 32 hex chars
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    await SharedStack.create({ token, userId: new Types.ObjectId(req.userId), expiresAt });
 
-  res.status(201).json({ success: true, error: null, data: { token, shareUrl } });
+    const frontendUrl = process.env.FRONTEND_URL ?? 'https://recallth-web.vercel.app';
+    const shareUrl = `${frontendUrl}/shared-stack/${token}`;
+
+    res.status(201).json({ success: true, error: null, data: { token, shareUrl, expiresAt: expiresAt.toISOString() } });
+  } catch (err) {
+    logError('[POST /cabinet/share]', err);
+    res.status(500).json({ success: false, error: 'Failed to create share link', data: null });
+  }
 });
 
-// GET /cabinet/shared/:token — public view of a shared stack (no auth)
-router.get('/shared/:token', async (req: Request, res: Response): Promise<void> => {
-  const { token } = req.params as { token: string };
-
-  const shared = await SharedStack.findOne({ token }).lean();
-  if (!shared) {
-    res.status(404).json({ success: false, error: 'Shared stack not found', data: null });
-    return;
+// DELETE /cabinet/share/:token — revoke a share link (owner only; others get the same 404)
+router.delete('/share/:token', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const token = String(req.params.token);
+    const revoked = await SharedStack.findOneAndUpdate(
+      { token, userId: new Types.ObjectId(req.userId), revokedAt: null },
+      { $set: { revokedAt: new Date() } },
+    );
+    if (!revoked) {
+      res.status(404).json({ success: false, error: 'Shared stack not found', data: null });
+      return;
+    }
+    res.json({ success: true, error: null, data: { revoked: true } });
+  } catch (err) {
+    logError('[DELETE /cabinet/share/:token]', err);
+    res.status(500).json({ success: false, error: 'Failed to revoke share link', data: null });
   }
+});
 
-  const items = await CabinetItem.find({ userId: shared.userId, active: true })
-    .select('name type dosage frequency timing brand')
-    .lean();
+// GET /cabinet/shared/:token — view a shared stack. Revoked, expired and pre-expiry-era links return 404.
+// NOTE: still mounted behind `authenticate` in index.ts (unchanged); no client uses it.
+router.get('/shared/:token', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = String(req.params.token);
 
-  res.json({ success: true, error: null, data: { items } });
+    const shared = await SharedStack.findOne({
+      token,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    }).lean();
+    if (!shared) {
+      res.status(404).json({ success: false, error: 'Shared stack not found', data: null });
+      return;
+    }
+
+    const items = await CabinetItem.find({ userId: shared.userId, active: true })
+      .select('name type dosage frequency timing brand')
+      .lean();
+
+    res.json({ success: true, error: null, data: { items } });
+  } catch (err) {
+    logError('[GET /cabinet/shared/:token]', err);
+    res.status(500).json({ success: false, error: 'Failed to load shared stack', data: null });
+  }
 });
 
 // GET /cabinet/budget-summary — monthly spend summary
