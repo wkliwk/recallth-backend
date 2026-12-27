@@ -37,6 +37,7 @@ jest.mock('../models/CabinetItem', () => ({
 }));
 
 import cabinetRouter from '../routes/cabinet';
+import { SharedStack } from '../models/SharedStack';
 
 let currentUser = OWNER;
 const app = express();
@@ -137,5 +138,17 @@ describe('revoke', () => {
     await request(app).delete(`/cabinet/share/${body.data.token}`);
     expect((await request(app).delete(`/cabinet/share/${body.data.token}`)).status).toBe(404);
     expect((await request(app).delete('/cabinet/share/unknown')).status).toBe(404);
+  });
+});
+
+describe('error logging privacy', () => {
+  it('logs only a summarized error (never the raw error object) when a share lookup fails', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const find = jest.spyOn(SharedStack, 'findOne').mockImplementationOnce(() => { throw new Error('db down'); });
+    const res = await request(app).get('/cabinet/shared/sometoken');
+    expect(res.status).toBe(500);
+    expect(spy).toHaveBeenCalledWith('[GET /cabinet/shared/:token]', 'Error: db down');
+    find.mockRestore();
+    spy.mockRestore();
   });
 });

@@ -20,6 +20,7 @@ import { normalizeIdentify } from '../utils/identify';
 import { pickProductImage, ImageChooser } from '../utils/pageImage';
 import { parseReferences, buildReferences, Reference, MAX_REFERENCES } from '../utils/references';
 import { normalizeDoseFields, composeLegacyDosage } from '../utils/dose';
+import { logError } from '../utils/logger';
 import { getCached, setCached } from '../models/AiCache';
 
 async function resolveScopedUserId(
@@ -515,7 +516,7 @@ router.post('/share', async (req: AuthRequest, res: Response): Promise<void> => 
 
     res.status(201).json({ success: true, error: null, data: { token, shareUrl, expiresAt: expiresAt.toISOString() } });
   } catch (err) {
-    console.error('[POST /cabinet/share]', err);
+    logError('[POST /cabinet/share]', err);
     res.status(500).json({ success: false, error: 'Failed to create share link', data: null });
   }
 });
@@ -534,7 +535,7 @@ router.delete('/share/:token', async (req: AuthRequest, res: Response): Promise<
     }
     res.json({ success: true, error: null, data: { revoked: true } });
   } catch (err) {
-    console.error('[DELETE /cabinet/share/:token]', err);
+    logError('[DELETE /cabinet/share/:token]', err);
     res.status(500).json({ success: false, error: 'Failed to revoke share link', data: null });
   }
 });
@@ -561,7 +562,7 @@ router.get('/shared/:token', async (req: Request, res: Response): Promise<void> 
 
     res.json({ success: true, error: null, data: { items } });
   } catch (err) {
-    console.error('[GET /cabinet/shared/:token]', err);
+    logError('[GET /cabinet/shared/:token]', err);
     res.status(500).json({ success: false, error: 'Failed to load shared stack', data: null });
   }
 });
