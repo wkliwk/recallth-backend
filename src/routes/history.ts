@@ -8,6 +8,7 @@ import { CabinetChangeLog } from '../models/CabinetChangeLog';
 import { CabinetItem } from '../models/CabinetItem';
 import { MODELS } from '../config/models';
 import { buildAiUsage } from '../utils/aiUsage';
+import { logError } from '../utils/logger';
 
 const getGenAI = () => {
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
@@ -77,7 +78,7 @@ historyRouter.get('/conversations', async (req: AuthRequest, res: Response): Pro
       },
     });
   } catch (err) {
-    console.error('[GET /history/conversations]', err);
+    logError('[GET /history/conversations]', err);
     res.status(500).json({ success: false, error: 'Internal server error', data: null });
   }
 });
@@ -154,7 +155,7 @@ historyRouter.get('/conversations/search', async (req: AuthRequest, res: Respons
       },
     });
   } catch (err) {
-    console.error('[GET /history/conversations/search]', err);
+    logError('[GET /history/conversations/search]', err);
     res.status(500).json({ success: false, error: 'Internal server error', data: null });
   }
 });
@@ -199,7 +200,7 @@ historyRouter.get('/profile', async (req: AuthRequest, res: Response): Promise<v
       },
     });
   } catch (err) {
-    console.error('[GET /history/profile]', err);
+    logError('[GET /history/profile]', err);
     res.status(500).json({ success: false, error: 'Internal server error', data: null });
   }
 });
@@ -232,7 +233,7 @@ historyRouter.get('/cabinet', async (req: AuthRequest, res: Response): Promise<v
       },
     });
   } catch (err) {
-    console.error('[GET /history/cabinet]', err);
+    logError('[GET /history/cabinet]', err);
     res.status(500).json({ success: false, error: 'Internal server error', data: null });
   }
 });
@@ -337,7 +338,7 @@ historyRouter.get('/timeline', async (req: AuthRequest, res: Response): Promise<
       },
     });
   } catch (err) {
-    console.error('[GET /history/timeline]', err);
+    logError('[GET /history/timeline]', err);
     res.status(500).json({ success: false, error: 'Internal server error', data: null });
   }
 });
@@ -409,7 +410,7 @@ Tone: warm, encouraging, supportive. Not clinical. Not judgmental.`;
       },
     });
   } catch (err) {
-    console.error('[POST /history/weekly-digest]', err);
+    logError('[POST /history/weekly-digest]', err);
     res.status(500).json({ success: false, data: null, error: 'Weekly digest generation failed' });
   }
 });

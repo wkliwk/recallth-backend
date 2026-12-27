@@ -21,6 +21,7 @@ import { pickProductImage, ImageChooser } from '../utils/pageImage';
 import { parseReferences, buildReferences, Reference, MAX_REFERENCES } from '../utils/references';
 import { normalizeDoseFields, composeLegacyDosage } from '../utils/dose';
 import { getCached, setCached } from '../models/AiCache';
+import { logError } from '../utils/logger';
 
 async function resolveScopedUserId(
   ownerId: Types.ObjectId,
@@ -89,10 +90,10 @@ Examples: Creatine → 肌酸, Omega-3 → 魚油, Vitamin D → 維他命D, Mag
 
     if (nameZh && nameZh !== name) {
       await CabinetItem.findByIdAndUpdate(itemId, { nameZh });
-      console.log(`[AI] translated "${name}" → "${nameZh}" for item ${itemId}`);
+      console.log(`[AI] translated name for item ${itemId}`);
     }
   } catch (err) {
-    console.error(`[AI] name translation failed for ${name}:`, err);
+    logError(`[AI] name translation failed for item ${itemId}:`, err);
   }
 }
 
@@ -143,10 +144,10 @@ Important: Include a note that this is general information, not personalised med
 
     await CabinetItem.findByIdAndUpdate(itemId, updateFields);
 
-    console.log(`[AI] research notes generated for item ${itemId} (${name})`);
+    console.log(`[AI] research notes generated for item ${itemId}`);
   } catch (err) {
     // Non-fatal — item creation is not affected
-    console.error(`[AI] research notes generation failed for ${name}:`, err);
+    logError(`[AI] research notes generation failed for item ${itemId}:`, err);
   }
 }
 
@@ -754,7 +755,7 @@ Rules:
 
     res.json({ success: true, error: null, data: products, aiUsage });
   } catch (err) {
-    console.error('[POST /cabinet/ai-lookup]', err);
+    logError('[POST /cabinet/ai-lookup]', err);
     res.status(500).json({ success: false, data: null, error: 'Product lookup failed' });
   }
 });
@@ -898,7 +899,7 @@ Rules:
 
     res.json({ success: true, error: null, data: product, aiUsage });
   } catch (err) {
-    console.error('[POST /cabinet/url-lookup]', err);
+    logError('[POST /cabinet/url-lookup]', err);
     res.status(500).json({ success: false, data: null, error: 'URL lookup failed' });
   }
 });
@@ -977,7 +978,7 @@ Rules:
 
     res.json({ success: true, error: null, data, aiUsage });
   } catch (err) {
-    console.error('[POST /cabinet/scan]', err);
+    logError('[POST /cabinet/scan]', err);
     res.status(500).json({ success: false, data: null, error: 'Scan failed' });
   }
 });
@@ -1104,7 +1105,7 @@ Rules:
 
     res.json({ success: true, error: null, data: { ...identified, references }, aiUsage });
   } catch (err) {
-    console.error('[POST /cabinet/identify]', err);
+    logError('[POST /cabinet/identify]', err);
     res.status(500).json({ success: false, data: null, error: 'Identify failed' });
   }
 });
@@ -1150,7 +1151,7 @@ async function findMorePages(name?: string, brand?: string): Promise<string[]> {
     const refs = await buildReferences({ chunks, brand });
     return refs.slice(0, MAX_REFERENCES).map((r) => r.url);
   } catch (err) {
-    console.error('[findMorePages]', err);
+    logError('[findMorePages]', err);
     return [];
   }
 }
@@ -1205,7 +1206,7 @@ router.post('/product-image', async (req: AuthRequest, res: Response): Promise<v
     }
     res.json({ success: true, error: null, data: { imageUrl } });
   } catch (err) {
-    console.error('[POST /cabinet/product-image]', err);
+    logError('[POST /cabinet/product-image]', err);
     res.json({ success: true, error: null, data: { imageUrl: null } });
   }
 });
@@ -1258,7 +1259,7 @@ Do NOT include markdown fences. Return only the JSON array.`;
 
     res.json({ success: true, error: null, data: tips, aiUsage });
   } catch (err) {
-    console.error('[GET /cabinet/deal-finder]', err);
+    logError('[GET /cabinet/deal-finder]', err);
     res.status(500).json({ success: false, data: null, error: 'Deal finder failed' });
   }
 });
@@ -1399,7 +1400,7 @@ Do NOT include markdown fences. Return only the JSON array.`;
       error: null,
     });
   } catch (err) {
-    console.error('[GET /cabinet/reaction-insights]', err);
+    logError('[GET /cabinet/reaction-insights]', err);
     res.status(500).json({ success: false, data: null, error: 'Reaction insights failed' });
   }
 });
@@ -1576,7 +1577,7 @@ ${items.map((i) => `- id: ${(i._id as Types.ObjectId).toString()} | name: ${i.na
       data: parsed,
     });
   } catch (err) {
-    console.error('[GET /cabinet/schedule/optimized]', err);
+    logError('[GET /cabinet/schedule/optimized]', err);
     res.status(500).json({ success: false, data: null, error: 'Schedule optimization failed' });
   }
 });
@@ -1772,7 +1773,7 @@ Rules:
 
     res.json({ success: true, data: parsed });
   } catch (err) {
-    console.error('[POST /cabinet/stack-builder]', err);
+    logError('[POST /cabinet/stack-builder]', err);
     res.status(500).json({ success: false, data: null, error: 'Stack builder failed' });
   }
 });
@@ -1875,7 +1876,7 @@ Rules:
 
     res.json({ success: true, data: parsed });
   } catch (err) {
-    console.error('[GET /cabinet/seasonal-recommendations]', err);
+    logError('[GET /cabinet/seasonal-recommendations]', err);
     res.status(500).json({ success: false, data: null, error: 'Seasonal recommendations failed' });
   }
 });
@@ -1935,7 +1936,7 @@ This is general information, not personalised medical advice.`;
 
     res.json({ success: true, data: parsed });
   } catch (err) {
-    console.error('[GET /cabinet/cycle-alerts]', err);
+    logError('[GET /cabinet/cycle-alerts]', err);
     res.status(500).json({ success: false, data: null, error: 'Cycle alerts failed' });
   }
 });
@@ -2012,7 +2013,7 @@ This is general health information, not personalised medical advice.`;
 
     res.json({ success: true, data: { questions: parsed.questions } });
   } catch (err) {
-    console.error('[POST /cabinet/doctor-questions]', err);
+    logError('[POST /cabinet/doctor-questions]', err);
     res.status(500).json({ success: false, data: null, error: 'Doctor questions failed' });
   }
 });
@@ -2072,7 +2073,7 @@ If you don't recognise an item, assign D and say so in the rationale.`;
     await setCached(EVIDENCE_CACHE_TYPE, userId, parsed);
     res.json({ success: true, data: { scores: parsed }, error: null });
   } catch (err) {
-    console.error('[GET /cabinet/evidence-scores]', err);
+    logError('[GET /cabinet/evidence-scores]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to fetch evidence scores' });
   }
 });
@@ -2151,7 +2152,7 @@ Return ONLY valid JSON (no markdown):
     redundancyCache.set(userId, { redundancies, expiresAt: Date.now() + REDUNDANCY_TTL_MS });
     res.json({ success: true, data: { redundancies }, error: null });
   } catch (err) {
-    console.error('[GET /cabinet/redundancies]', err);
+    logError('[GET /cabinet/redundancies]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to analyse redundancies' });
   }
 });
@@ -2198,7 +2199,7 @@ Keep each value under 90 characters.`;
 
     res.json({ success: true, data, error: null });
   } catch (err) {
-    console.error('[POST /cabinet/first-insight]', err);
+    logError('[POST /cabinet/first-insight]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to generate insight' });
   }
 });
@@ -2321,11 +2322,11 @@ Rules:
     );
 
     const usage = result.response.usageMetadata;
-    console.log(`[AI] model=${MODELS.CHAT} input_tokens=${usage?.promptTokenCount} output_tokens=${usage?.candidatesTokenCount} task=deep-research item=${item.name}`);
+    console.log(`[AI] model=${MODELS.CHAT} input_tokens=${usage?.promptTokenCount} output_tokens=${usage?.candidatesTokenCount} task=deep-research item=${itemId}`);
 
     res.json({ success: true, data: { research, generatedAt: generatedAt.toISOString(), fromCache: false }, error: null });
   } catch (err) {
-    console.error('[GET /cabinet/:id/research]', err);
+    logError('[GET /cabinet/:id/research]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to generate research' });
   }
 });

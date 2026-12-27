@@ -6,6 +6,7 @@ import { HealthProfile } from '../models/HealthProfile';
 import { CabinetItem } from '../models/CabinetItem';
 import { getCached, setCached } from '../models/AiCache';
 import { MODELS } from '../config/models';
+import { logError } from '../utils/logger';
 
 export interface Recommendation {
   name: string;
@@ -81,7 +82,7 @@ Return ONLY valid JSON, no markdown:
     const parsed = JSON.parse(text) as Recommendation[];
     recommendations = Array.isArray(parsed) ? parsed.slice(0, 3) : [];
   } catch (err) {
-    console.error('[recommendations] AI error:', err);
+    logError('[recommendations] AI error:', err);
   }
 
   await setCached('recommendations', cacheKey, recommendations);

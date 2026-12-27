@@ -5,6 +5,7 @@ import { adminAuth, AuthRequest } from '../middleware/auth';
 import { FoodItem, computeNutritionFlags } from '../models/FoodItem';
 import { MODELS } from '../config/models';
 import { safeFetch } from '../utils/safeFetch';
+import { logError } from '../utils/logger';
 
 const getGenAI = () => {
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
@@ -100,7 +101,7 @@ router.get('/food-db', async (req: AuthRequest, res: Response): Promise<void> =>
 
     res.json({ success: true, data: items, total, page, limit });
   } catch (err) {
-    console.error('[GET /admin/food-db]', err);
+    logError('[GET /admin/food-db]', err);
     res.status(500).json({ success: false, error: 'Failed to list food items' });
   }
 });
@@ -121,7 +122,7 @@ router.get('/food-db/:id', async (req: AuthRequest, res: Response): Promise<void
     }
     res.json({ success: true, data: item });
   } catch (err) {
-    console.error('[GET /admin/food-db/:id]', err);
+    logError('[GET /admin/food-db/:id]', err);
     res.status(500).json({ success: false, error: 'Failed to get food item' });
   }
 });
@@ -142,7 +143,7 @@ router.post('/food-db', async (req: AuthRequest, res: Response): Promise<void> =
 
     res.status(201).json({ success: true, data: item });
   } catch (err: unknown) {
-    console.error('[POST /admin/food-db]', err);
+    logError('[POST /admin/food-db]', err);
     const msg = err instanceof Error ? err.message : 'Failed to create food item';
     res.status(400).json({ success: false, error: msg });
   }
@@ -179,7 +180,7 @@ router.put('/food-db/:id', async (req: AuthRequest, res: Response): Promise<void
 
     res.json({ success: true, data: updated });
   } catch (err: unknown) {
-    console.error('[PUT /admin/food-db/:id]', err);
+    logError('[PUT /admin/food-db/:id]', err);
     const msg = err instanceof Error ? err.message : 'Failed to update food item';
     res.status(400).json({ success: false, error: msg });
   }
@@ -208,7 +209,7 @@ router.delete('/food-db/:id', async (req: AuthRequest, res: Response): Promise<v
 
     res.json({ success: true, data: updated });
   } catch (err) {
-    console.error('[DELETE /admin/food-db/:id]', err);
+    logError('[DELETE /admin/food-db/:id]', err);
     res.status(500).json({ success: false, error: 'Failed to delete food item' });
   }
 });
@@ -229,7 +230,7 @@ router.delete('/food-db/:id/hard', async (req: AuthRequest, res: Response): Prom
     }
     res.json({ success: true });
   } catch (err) {
-    console.error('[DELETE /admin/food-db/:id/hard]', err);
+    logError('[DELETE /admin/food-db/:id/hard]', err);
     res.status(500).json({ success: false, error: 'Failed to delete' });
   }
 });
@@ -380,7 +381,7 @@ Rules:
 
     res.json({ success: true, data });
   } catch (err) {
-    console.error('[POST /admin/food-db/url-lookup]', err);
+    logError('[POST /admin/food-db/url-lookup]', err);
     res.status(500).json({ success: false, error: 'URL lookup failed' });
   }
 });
@@ -433,7 +434,7 @@ router.post('/food-db/:id/grab-image', async (req: AuthRequest, res: Response): 
 
     res.json({ success: true, data: { dishImageUrl: imageUrl } });
   } catch (err) {
-    console.error('[POST /admin/food-db/:id/grab-image]', err);
+    logError('[POST /admin/food-db/:id/grab-image]', err);
     res.status(500).json({ success: false, error: 'Failed to grab image' });
   }
 });
@@ -493,7 +494,7 @@ router.post('/food-db/grab-missing-images', async (req: AuthRequest, res: Respon
 
     res.json({ success: true, data: { processed: items.length, succeeded, failed, errors } });
   } catch (err) {
-    console.error('[POST /admin/food-db/grab-missing-images]', err);
+    logError('[POST /admin/food-db/grab-missing-images]', err);
     res.status(500).json({ success: false, error: 'Batch grab-image failed' });
   }
 });
@@ -559,7 +560,7 @@ router.post('/food-db/bulk', async (req: AuthRequest, res: Response): Promise<vo
       data: { created: created.length, skipped: skipped.length, skippedItems: skipped },
     });
   } catch (err) {
-    console.error('[POST /admin/food-db/bulk]', err);
+    logError('[POST /admin/food-db/bulk]', err);
     res.status(500).json({ success: false, error: 'Bulk import failed' });
   }
 });

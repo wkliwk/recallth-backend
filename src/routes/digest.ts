@@ -10,6 +10,7 @@ import { CabinetItem } from '../models/CabinetItem';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { MODELS } from '../config/models';
 import { buildAiUsage } from '../utils/aiUsage';
+import { logError } from '../utils/logger';
 
 const getGenAI = () => {
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
@@ -175,7 +176,7 @@ Write a concise weekly health digest. Return ONLY valid JSON (no markdown):
 
     res.json({ success: true, data: { ...digest.toObject(), aiUsage } });
   } catch (err) {
-    console.error('[GET /digest]', err);
+    logError('[GET /digest]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to generate digest' });
   }
 });

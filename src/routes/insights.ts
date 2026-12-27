@@ -12,6 +12,7 @@ import { HealthProfile } from '../models/HealthProfile';
 import { AiCache, getCached, setCached } from '../models/AiCache';
 import { MODELS } from '../config/models';
 import { buildAiUsage } from '../utils/aiUsage';
+import { logError } from '../utils/logger';
 
 const router = Router();
 router.use(authenticate);
@@ -179,7 +180,7 @@ This is general health information, not personalised medical advice.`;
       error: null,
     });
   } catch (err) {
-    console.error('[POST /insights/daily-brief]', err);
+    logError('[POST /insights/daily-brief]', err);
     res.status(500).json({ success: false, data: null, error: 'Daily brief generation failed' });
   }
 });
@@ -288,7 +289,7 @@ Rules:
 
     res.json({ success: true, data: { insights, generatedAt: generatedAt.toISOString(), fromCache: false, aiUsage: journalUsage }, error: null });
   } catch (err) {
-    console.error('[POST /insights/journal-insights]', err);
+    logError('[POST /insights/journal-insights]', err);
     res.status(500).json({ success: false, data: null, error: 'Journal insights generation failed' });
   }
 });
@@ -448,7 +449,7 @@ Rules:
       error: null,
     });
   } catch (err) {
-    console.error('[GET /insights/monthly-summary]', err);
+    logError('[GET /insights/monthly-summary]', err);
     res.status(500).json({ success: false, data: null, error: 'Monthly summary generation failed' });
   }
 });

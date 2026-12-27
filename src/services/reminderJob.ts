@@ -1,5 +1,6 @@
 import cron from 'node-cron';
 import { UserSettings } from '../models/UserSettings';
+import { logError } from '../utils/logger';
 
 // Dedup: tracks "userId:YYYY-MM-DD:HH:MM" keys to prevent double-fire within the same minute
 const firedKeys = new Set<string>();
@@ -37,7 +38,7 @@ export function startReminderJob(): void {
         console.log(`[ReminderJob] Reminder fired for user ${userId} at ${currentHHMM} (${tz})`);
       }
     } catch (err) {
-      console.error('[ReminderJob] Error in reminder cron:', err);
+      logError('[ReminderJob] Error in reminder cron:', err);
     }
   });
 

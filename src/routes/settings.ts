@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { UserSettings } from '../models/UserSettings';
 import { Types } from 'mongoose';
+import { logError } from '../utils/logger';
 
 const router = Router();
 
@@ -40,7 +41,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
       emailDigestDay: settings.emailDigestDay,
     });
   } catch (error) {
-    console.error('Settings GET error:', error);
+    logError('Settings GET error:', error);
     return res.status(500).json({ error: 'Failed to retrieve settings' });
   }
 });
@@ -94,7 +95,7 @@ router.patch('/', authenticate, async (req: AuthRequest, res: Response) => {
       emailDigestDay: updated!.emailDigestDay,
     });
   } catch (error) {
-    console.error('Settings PATCH error:', error);
+    logError('Settings PATCH error:', error);
     return res.status(500).json({ error: 'Failed to update settings' });
   }
 });

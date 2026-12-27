@@ -6,6 +6,7 @@ import { ExerciseSession } from '../models/ExerciseSession';
 import { HealthProfile } from '../models/HealthProfile';
 import { MODELS } from '../config/models';
 import { buildAiUsage } from '../utils/aiUsage';
+import { logError } from '../utils/logger';
 
 const getGenAI = () => {
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
@@ -36,7 +37,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
 
     res.json({ success: true, data: sessions });
   } catch (err) {
-    console.error('[GET /exercise]', err);
+    logError('[GET /exercise]', err);
     res.status(500).json({ success: false, message: 'Failed to get exercise sessions' });
   }
 });
@@ -122,7 +123,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     const session = await ExerciseSession.create(sessionData);
     res.status(201).json({ success: true, data: session });
   } catch (err) {
-    console.error('[POST /exercise]', err);
+    logError('[POST /exercise]', err);
     res.status(500).json({ success: false, message: 'Failed to create exercise session' });
   }
 });
@@ -153,7 +154,7 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
 
     res.json({ success: true, data: session });
   } catch (err) {
-    console.error('[GET /exercise/:id]', err);
+    logError('[GET /exercise/:id]', err);
     res.status(500).json({ success: false, message: 'Failed to get exercise session' });
   }
 });
@@ -234,7 +235,7 @@ router.patch('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     const updated = await ExerciseSession.findByIdAndUpdate(id, { $set: updates }, { new: true });
     res.json({ success: true, data: updated });
   } catch (err) {
-    console.error('[PATCH /exercise/:id]', err);
+    logError('[PATCH /exercise/:id]', err);
     res.status(500).json({ success: false, message: 'Failed to update exercise session' });
   }
 });
@@ -266,7 +267,7 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
     await ExerciseSession.findByIdAndDelete(id);
     res.json({ success: true, data: { deleted: true } });
   } catch (err) {
-    console.error('[DELETE /exercise/:id]', err);
+    logError('[DELETE /exercise/:id]', err);
     res.status(500).json({ success: false, message: 'Failed to delete exercise session' });
   }
 });
@@ -352,7 +353,7 @@ Return ONLY valid JSON.`;
     try {
       parsed = JSON.parse(cleaned) as Record<string, unknown>;
     } catch {
-      console.error('[POST /exercise/parse] AI returned non-JSON:', raw);
+      console.error(`[POST /exercise/parse] AI returned non-JSON (length=${raw.length})`);
       res.status(500).json({ success: false, data: null, error: 'AI returned unexpected format' });
       return;
     }
@@ -379,7 +380,7 @@ Return ONLY valid JSON.`;
 
     res.json({ success: true, data: parsed, aiUsage, error: null });
   } catch (err) {
-    console.error('[POST /exercise/parse]', err);
+    logError('[POST /exercise/parse]', err);
     res.status(500).json({ success: false, data: null, error: 'AI exercise parsing failed' });
   }
 });
@@ -480,7 +481,7 @@ Return ONLY valid JSON array. No markdown, no explanation.`;
       sessions = JSON.parse(cleaned) as unknown[];
       if (!Array.isArray(sessions)) throw new Error('not an array');
     } catch {
-      console.error('[POST /exercise/ai-plan] AI returned non-JSON:', raw);
+      console.error(`[POST /exercise/ai-plan] AI returned non-JSON (length=${raw.length})`);
       res.status(500).json({ success: false, message: 'AI returned unexpected format' });
       return;
     }
@@ -527,7 +528,7 @@ Return ONLY valid JSON array. No markdown, no explanation.`;
 
     res.json({ success: true, data: { date: tomorrowStr, sessions: sanitized } });
   } catch (err) {
-    console.error('[POST /exercise/ai-plan]', err);
+    logError('[POST /exercise/ai-plan]', err);
     res.status(500).json({ success: false, message: 'Failed to generate AI workout plan' });
   }
 });
@@ -597,7 +598,7 @@ router.post('/bulk', async (req: AuthRequest, res: Response): Promise<void> => {
     const created = await ExerciseSession.insertMany(toCreate);
     res.status(201).json({ success: true, data: created });
   } catch (err) {
-    console.error('[POST /exercise/bulk]', err);
+    logError('[POST /exercise/bulk]', err);
     res.status(500).json({ success: false, message: 'Failed to bulk create exercise sessions' });
   }
 });
@@ -671,7 +672,7 @@ ${exerciseLines.length > 0 ? '\n動作:\n' + exerciseLines.join('\n') : ''}
 
     res.json({ success: true, analysis });
   } catch (err) {
-    console.error('[POST /exercise/:id/analyze]', err);
+    logError('[POST /exercise/:id/analyze]', err);
     res.status(500).json({ success: false, message: 'Analysis failed' });
   }
 });
@@ -749,7 +750,7 @@ ${exerciseLines.length > 0 ? '今日動作:\n' + exerciseLines.join('\n') : ''}
 
     res.json({ success: true, suggestion });
   } catch (err) {
-    console.error('[POST /exercise/:id/suggest]', err);
+    logError('[POST /exercise/:id/suggest]', err);
     res.status(500).json({ success: false, message: 'Suggestion failed' });
   }
 });
@@ -818,7 +819,7 @@ ${sessionLines.join('\n')}
 
     res.json({ success: true, progress });
   } catch (err) {
-    console.error('[POST /exercise/:id/progress]', err);
+    logError('[POST /exercise/:id/progress]', err);
     res.status(500).json({ success: false, message: 'Progress summary failed' });
   }
 });

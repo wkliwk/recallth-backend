@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { Types } from 'mongoose';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { DoseLog } from '../models/DoseLog';
+import { logError } from '../utils/logger';
 
 const router = Router();
 router.use(authenticate);
@@ -48,7 +49,7 @@ router.post('/log-dose', async (req: AuthRequest, res: Response): Promise<void> 
 
     res.status(201).json({ success: true, data: log, error: null });
   } catch (err) {
-    console.error('[POST /schedule/log-dose]', err);
+    logError('[POST /schedule/log-dose]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to log dose' });
   }
 });
@@ -77,7 +78,7 @@ router.delete('/log-dose/:id', async (req: AuthRequest, res: Response): Promise<
 
     res.json({ success: true, data: null, error: null });
   } catch (err) {
-    console.error('[DELETE /schedule/log-dose]', err);
+    logError('[DELETE /schedule/log-dose]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to delete dose log' });
   }
 });
@@ -108,7 +109,7 @@ router.get('/dose-logs', async (req: AuthRequest, res: Response): Promise<void> 
     const logs = await DoseLog.find(filter).sort({ takenAt: -1 }).lean();
     res.json({ success: true, data: logs, error: null });
   } catch (err) {
-    console.error('[GET /schedule/dose-logs]', err);
+    logError('[GET /schedule/dose-logs]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to fetch dose logs' });
   }
 });

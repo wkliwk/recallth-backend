@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { Types } from 'mongoose';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { DailyLog } from '../models/DailyLog';
+import { logError } from '../utils/logger';
 
 const router = Router();
 
@@ -78,7 +79,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
 
     res.json({ success: true, data: entry, error: null });
   } catch (err) {
-    console.error('[POST /journal] error:', err);
+    logError('[POST /journal] error:', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to save journal entry' });
   }
 });
@@ -117,7 +118,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
 
     res.json({ success: true, data: entries, error: null });
   } catch (err) {
-    console.error('[GET /journal] error:', err);
+    logError('[GET /journal] error:', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to fetch journal entries' });
   }
 });
@@ -182,7 +183,7 @@ router.put('/logs/:id', async (req: AuthRequest, res: Response): Promise<void> =
 
     res.json({ success: true, data: entry, error: null });
   } catch (err) {
-    console.error('[PUT /journal/logs/:id] error:', err);
+    logError('[PUT /journal/logs/:id] error:', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to update journal entry' });
   }
 });
@@ -217,7 +218,7 @@ router.delete('/logs/:id', async (req: AuthRequest, res: Response): Promise<void
 
     res.json({ success: true, data: { deleted: true, id }, error: null });
   } catch (err) {
-    console.error('[DELETE /journal/logs/:id] error:', err);
+    logError('[DELETE /journal/logs/:id] error:', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to delete journal entry' });
   }
 });

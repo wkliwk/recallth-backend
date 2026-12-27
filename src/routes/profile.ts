@@ -6,6 +6,7 @@ import { HealthProfile, IChangeEntry } from '../models/HealthProfile';
 import { CabinetItem } from '../models/CabinetItem';
 import { FamilyMember } from '../models/FamilyMember';
 import { MODELS } from '../config/models';
+import { logError } from '../utils/logger';
 
 const getGenAI = () => {
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
@@ -313,7 +314,7 @@ End with a disclaimer: "This report is informational only and does not constitut
       },
     });
   } catch (err) {
-    console.error('[GET /profile/export-report]', err);
+    logError('[GET /profile/export-report]', err);
     res.status(500).json({ success: false, error: 'Failed to generate report', data: null });
   }
 });
