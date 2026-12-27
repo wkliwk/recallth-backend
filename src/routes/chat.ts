@@ -8,6 +8,8 @@ import { HealthProfile } from '../models/HealthProfile';
 import { CabinetItem } from '../models/CabinetItem';
 import { ExerciseSession } from '../models/ExerciseSession';
 import { MODELS } from '../config/models';
+import { buildProfileSet } from '../utils/profileActionFields';
+import { resolveActionRef, markActionApplied } from '../utils/actionRef';
 
 const getGenAI = () => {
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
@@ -206,31 +208,37 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
   const { type, data, conversationId, messageIndex, actionIndex } = req.body as {
     type?: string;
     data?: Record<string, unknown>;
-    conversationId?: string;
-    messageIndex?: number;
-    actionIndex?: number;
+    conversationId?: unknown;
+    messageIndex?: unknown;
+    actionIndex?: unknown;
   };
 
-  if (!type || !data) {
+  if (!type || typeof type !== 'string' || !data) {
     res.status(400).json({ success: false, error: 'type and data are required', data: null });
+    return;
+  }
+  if (typeof data !== 'object' || Array.isArray(data)) {
+    res.status(400).json({ success: false, error: 'data must be an object', data: null });
     return;
   }
 
   try {
+    // Validate the action reference up front so nothing is written for a bad index.
+    const refResult = await resolveActionRef(userObjectId, conversationId, messageIndex, actionIndex);
+    if (!refResult.ok) {
+      res.status(refResult.status).json({ success: false, error: refResult.error, data: null });
+      return;
+    }
+    const actionRef = refResult.ref;
+
     if (type === 'save_profile') {
-      // Build $set from dot-notation keys, sanitizing numeric fields
-      const numericFields = new Set(['body.height', 'body.weight', 'body.age']);
-      const profileSet: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(data)) {
-        if (value !== null && value !== undefined) {
-          if (numericFields.has(key) && typeof value === 'string') {
-            const num = parseFloat(value.replace(/[^0-9.]/g, ''));
-            if (!isNaN(num)) profileSet[key] = num;
-          } else {
-            profileSet[key] = value;
-          }
-        }
+      // Only allow-listed profile paths with validated values (see utils/profileActionFields.ts)
+      const built = buildProfileSet(data);
+      if (!built.ok) {
+        res.status(400).json({ success: false, error: built.error, data: null });
+        return;
       }
+      const profileSet = built.set;
       if (Object.keys(profileSet).length > 0) {
         await HealthProfile.findOneAndUpdate(
           { userId: userObjectId },
@@ -239,17 +247,16 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
         );
       }
       // Mark action as applied in conversation
-      if (conversationId && messageIndex != null && actionIndex != null) {
-        await Conversation.updateOne(
-          { _id: new Types.ObjectId(conversationId), userId: userObjectId },
-          { $set: { [`messages.${messageIndex}.actions.${actionIndex}.applied`]: true } }
-        );
-      }
+      await markActionApplied(userObjectId, actionRef);
       res.json({ success: true, error: null, data: { applied: 'profile', fields: Object.keys(profileSet) } });
     } else if (type === 'add_cabinet') {
-      const name = data.name as string;
-      if (!name) {
+      const name = data.name;
+      if (typeof name !== 'string' || !name.trim() || name.length > 200) {
         res.status(400).json({ success: false, error: 'name is required for add_cabinet', data: null });
+        return;
+      }
+      if (data.type !== undefined && data.type !== null && !['supplement', 'medication', 'vitamin'].includes(String(data.type))) {
+        res.status(400).json({ success: false, error: 'type must be supplement, medication or vitamin', data: null });
         return;
       }
       // Check if already exists
@@ -260,12 +267,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
       });
       if (existing) {
         // Still mark as applied
-        if (conversationId && messageIndex != null && actionIndex != null) {
-          await Conversation.updateOne(
-            { _id: new Types.ObjectId(conversationId), userId: userObjectId },
-            { $set: { [`messages.${messageIndex}.actions.${actionIndex}.applied`]: true } }
-          );
-        }
+        await markActionApplied(userObjectId, actionRef);
         res.json({ success: true, error: null, data: { applied: 'cabinet', action: 'already_exists', itemId: String(existing._id) } });
         return;
       }
@@ -281,12 +283,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
         active: true,
       });
       // Mark action as applied in conversation
-      if (conversationId && messageIndex != null && actionIndex != null) {
-        await Conversation.updateOne(
-          { _id: new Types.ObjectId(conversationId), userId: userObjectId },
-          { $set: { [`messages.${messageIndex}.actions.${actionIndex}.applied`]: true } }
-        );
-      }
+      await markActionApplied(userObjectId, actionRef);
       res.json({ success: true, error: null, data: { applied: 'cabinet', action: 'created', itemId: String(item._id) } });
     } else if (type === 'add_exercise_set') {
       const sessionId = data.sessionId as string;
@@ -327,12 +324,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
         { new: true }
       );
 
-      if (conversationId && messageIndex != null && actionIndex != null) {
-        await Conversation.updateOne(
-          { _id: new Types.ObjectId(conversationId), userId: userObjectId },
-          { $set: { [`messages.${messageIndex}.actions.${actionIndex}.applied`]: true } }
-        );
-      }
+      await markActionApplied(userObjectId, actionRef);
       res.json({ success: true, error: null, data: { applied: 'exercise_set', sessionId, exerciseName, sets, reps, weightKg, updated: updated?.exercises } });
     } else if (type === 'plan_exercise') {
       const activityType = data.activityType as string;
@@ -370,12 +362,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
         notes: typeof data.notes === 'string' ? data.notes.trim() : undefined,
         ...(exercises.length > 0 ? { exercises } : {}),
       });
-      if (conversationId && messageIndex != null && actionIndex != null) {
-        await Conversation.updateOne(
-          { _id: new Types.ObjectId(conversationId), userId: userObjectId },
-          { $set: { [`messages.${messageIndex}.actions.${actionIndex}.applied`]: true } }
-        );
-      }
+      await markActionApplied(userObjectId, actionRef);
       res.json({ success: true, error: null, data: { applied: 'plan_exercise', sessionId: String(session._id) } });
     } else if (type === 'save_injury') {
       const name = data.name as string;
@@ -396,12 +383,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
         { $push: { injuries: injury } },
         { upsert: true, new: true }
       );
-      if (conversationId && messageIndex != null && actionIndex != null) {
-        await Conversation.updateOne(
-          { _id: new Types.ObjectId(conversationId), userId: userObjectId },
-          { $set: { [`messages.${messageIndex}.actions.${actionIndex}.applied`]: true } }
-        );
-      }
+      await markActionApplied(userObjectId, actionRef);
       res.json({ success: true, error: null, data: { applied: 'injury', action: 'created', name: injury.name } });
     } else if (type === 'update_injury') {
       const name = data.name as string;
@@ -436,12 +418,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
         updateFields[`injuries.${injuryIndex}.notes`] = data.notes.trim();
       }
       await HealthProfile.updateOne({ userId: userObjectId }, { $set: updateFields });
-      if (conversationId && messageIndex != null && actionIndex != null) {
-        await Conversation.updateOne(
-          { _id: new Types.ObjectId(conversationId), userId: userObjectId },
-          { $set: { [`messages.${messageIndex}.actions.${actionIndex}.applied`]: true } }
-        );
-      }
+      await markActionApplied(userObjectId, actionRef);
       res.json({ success: true, error: null, data: { applied: 'injury', action: 'updated', name, status } });
     } else if (type === 'save_training_goal') {
       const description = data.description as string;
@@ -461,12 +438,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
         { $push: { trainingGoals: goal } },
         { upsert: true, new: true }
       );
-      if (conversationId && messageIndex != null && actionIndex != null) {
-        await Conversation.updateOne(
-          { _id: new Types.ObjectId(conversationId), userId: userObjectId },
-          { $set: { [`messages.${messageIndex}.actions.${actionIndex}.applied`]: true } }
-        );
-      }
+      await markActionApplied(userObjectId, actionRef);
       res.json({ success: true, error: null, data: { applied: 'training_goal', action: 'created', description: goal.description } });
     } else if (type === 'save_sport') {
       const sport = data.sport as string;
@@ -485,12 +457,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
         { $push: { sportsBackground: sportEntry } },
         { upsert: true, new: true }
       );
-      if (conversationId && messageIndex != null && actionIndex != null) {
-        await Conversation.updateOne(
-          { _id: new Types.ObjectId(conversationId), userId: userObjectId },
-          { $set: { [`messages.${messageIndex}.actions.${actionIndex}.applied`]: true } }
-        );
-      }
+      await markActionApplied(userObjectId, actionRef);
       res.json({ success: true, error: null, data: { applied: 'sport', action: 'created', sport: sportEntry.sport } });
     } else if (type === 'update_focus_areas') {
       const focusAreas = data.focusAreas;
@@ -507,12 +474,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
         { $set: { focusAreas: sanitized } },
         { upsert: true, new: true }
       );
-      if (conversationId && messageIndex != null && actionIndex != null) {
-        await Conversation.updateOne(
-          { _id: new Types.ObjectId(conversationId), userId: userObjectId },
-          { $set: { [`messages.${messageIndex}.actions.${actionIndex}.applied`]: true } }
-        );
-      }
+      await markActionApplied(userObjectId, actionRef);
       res.json({ success: true, error: null, data: { applied: 'focus_areas', action: 'updated', focusAreas: sanitized } });
     } else {
       res.status(400).json({ success: false, error: `Unknown action type: ${type}`, data: null });
