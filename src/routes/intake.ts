@@ -5,6 +5,7 @@ import { IntakeLog } from '../models/IntakeLog';
 import { DoseLog } from '../models/DoseLog';
 import { DoseEffect } from '../models/DoseEffect';
 import { UserSettings } from '../models/UserSettings';
+import { logError } from '../utils/logger';
 
 const router = Router();
 
@@ -107,7 +108,7 @@ router.post('/log', authenticate, async (req: AuthRequest, res: Response) => {
 
     res.json({ date: today, currentStreak, longestStreak, freezeGranted, freezeTokens: finalTokens });
   } catch (error) {
-    console.error('Intake log POST error:', error);
+    logError('Intake log POST error:', error);
     res.status(500).json({ error: 'Failed to log intake' });
   }
 });
@@ -119,7 +120,7 @@ router.get('/status', authenticate, async (req: AuthRequest, res: Response) => {
     const log = await IntakeLog.findOne({ userId: req.userId, date: today }).lean();
     res.json({ logged: !!log, loggedAt: log ? log.createdAt : null });
   } catch (error) {
-    console.error('Intake status GET error:', error);
+    logError('Intake status GET error:', error);
     res.status(500).json({ error: 'Failed to retrieve intake status' });
   }
 });
@@ -143,7 +144,7 @@ router.get('/streak', authenticate, async (req: AuthRequest, res: Response) => {
       freezeTokens: settings?.freezeTokens ?? 0,
     });
   } catch (error) {
-    console.error('Intake streak GET error:', error);
+    logError('Intake streak GET error:', error);
     res.status(500).json({ error: 'Failed to retrieve streak data' });
   }
 });
@@ -192,7 +193,7 @@ router.post('/apply-freeze', authenticate, async (req: AuthRequest, res: Respons
 
     res.json({ success: true, streak: currentStreak, tokensLeft });
   } catch (error) {
-    console.error('Intake apply-freeze POST error:', error);
+    logError('Intake apply-freeze POST error:', error);
     res.status(500).json({ error: 'Failed to apply streak freeze' });
   }
 });
@@ -263,7 +264,7 @@ router.post('/effect', authenticate, async (req: AuthRequest, res: Response): Pr
 
     res.status(200).json({ success: true, data: effect, error: null });
   } catch (error) {
-    console.error('Intake effect POST error:', error);
+    logError('Intake effect POST error:', error);
     res.status(500).json({ success: false, data: null, error: 'Failed to save effect rating' });
   }
 });

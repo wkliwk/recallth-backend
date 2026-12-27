@@ -130,7 +130,7 @@ async function runInteractionCheck(items: ICabinetItem[], prompt: string): Promi
   // Check MongoDB cache
   const cached = await getCached<Interaction[]>(CACHE_TYPE, cacheKey);
   if (cached) {
-    console.log(`[AI] model=${MODELS.INTERACTION} task=interaction cache_hit=true key="${cacheKey}"`);
+    console.log(`[AI] model=${MODELS.INTERACTION} task=interaction cache_hit=true`);
     return cached;
   }
 

@@ -1,5 +1,6 @@
 import { FoodItem, computeNutritionFlags } from '../models/FoodItem';
 import { UserSettings } from '../models/UserSettings';
+import { logError } from '../utils/logger';
 
 interface RawNutrients {
   calories?: number;
@@ -139,7 +140,7 @@ export async function contributeToCommDB(
     // Outlier check (simple 50% threshold)
     if (n >= 2) {
       if (Math.abs(safeNutrients.calories - currentCalMean) > currentCalMean * 0.5) {
-        console.log(`[communityDB] outlier skipped: ${canonicalName}`);
+        console.log(`[communityDB] outlier skipped`);
         return;
       }
     }
@@ -177,6 +178,6 @@ export async function contributeToCommDB(
     );
   } catch (err) {
     // Never let community DB errors bubble up to the user's request
-    console.error('[communityDB] contribution error:', err);
+    logError('[communityDB] contribution error:', err);
   }
 }

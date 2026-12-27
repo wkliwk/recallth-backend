@@ -14,6 +14,7 @@ import { DoseEffect } from '../models/DoseEffect';
 import { detectLanguage, DetectedLanguage } from '../utils/language';
 import { MODELS } from '../config/models';
 import { buildAiUsage, AiUsage } from '../utils/aiUsage';
+import { logError, logWarn } from '../utils/logger';
 
 const getGenAI = () => {
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
@@ -44,7 +45,7 @@ async function sendWithFallback(
     } catch (err) {
       lastErr = err;
       if (!isRetryable(err)) throw err; // non-retryable — propagate immediately
-      console.warn(`[Chat] ${modelName} returned transient error, trying next model:`, err instanceof Error ? err.message : err);
+      logWarn(`[Chat] ${modelName} returned transient error, trying next model:`, err);
     }
   }
   throw lastErr;
@@ -691,7 +692,7 @@ async function generateTitleAndSummary(
       await Conversation.findByIdAndUpdate(conversationId, { title, summary });
     }
   } catch (err) {
-    console.error('[Chat] Title generation error (non-fatal):', err);
+    logError('[Chat] Title generation error (non-fatal):', err);
   }
 }
 
@@ -927,7 +928,7 @@ export async function processChat(
       await applyExtractedData(userObjectId, extractedData);
     }
   } catch (err) {
-    console.error('[Chat] Extraction error:', err);
+    logError('[Chat] Extraction error:', err);
   }
 
   return {

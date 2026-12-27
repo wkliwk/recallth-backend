@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { Types } from 'mongoose';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { DoseEffect } from '../models/DoseEffect';
+import { logError } from '../utils/logger';
 
 const router = Router();
 
@@ -78,7 +79,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response): Promise<v
 
     res.json({ success: true, data: { supplements }, error: null });
   } catch (error) {
-    console.error('Effects GET error:', error);
+    logError('Effects GET error:', error);
     res.status(500).json({ success: false, data: null, error: 'Failed to retrieve effect ratings' });
   }
 });

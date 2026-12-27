@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { logError } from './logger';
 
 export const connectDB = async (): Promise<void> => {
   const uri = process.env.MONGODB_URI;
@@ -11,7 +12,7 @@ export const connectDB = async (): Promise<void> => {
     await mongoose.connect(uri);
     console.log('MongoDB connected');
   } catch (error) {
-    console.error('MongoDB connection error:', error);
+    logError('MongoDB connection error:', error);
     process.exit(1);
   }
 };

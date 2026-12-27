@@ -15,6 +15,7 @@ import { offLookup } from '../services/offLookup';
 import { contributeToCommDB } from '../services/communityContribution';
 import { FoodItem } from '../models/FoodItem';
 import { FoodImageCache } from '../models/FoodImageCache';
+import { logError, logWarn } from '../utils/logger';
 
 const router = Router();
 
@@ -281,7 +282,7 @@ Input: "whey protein 1 scoop"
       if (!n?.calories || (!n.protein && !n.carbs && !n.fat)) continue;
       const macroKcal = (n.protein ?? 0) * 4 + (n.carbs ?? 0) * 4 + (n.fat ?? 0) * 9;
       if (macroKcal > n.calories * 2 || (macroKcal < n.calories * 0.3 && macroKcal > 5)) {
-        console.warn(`[nutrition/parse] Macro inconsistency for "${food.name}": calories=${n.calories}, macroKcal=${macroKcal.toFixed(1)} (protein=${n.protein}g carbs=${n.carbs}g fat=${n.fat}g)`);
+        console.warn(`[nutrition/parse] Macro inconsistency: calories=${n.calories}, macroKcal=${macroKcal.toFixed(1)} (protein=${n.protein}g carbs=${n.carbs}g fat=${n.fat}g)`);
       }
     }
 
@@ -297,7 +298,7 @@ Input: "whey protein 1 scoop"
         const nameLC = item.name.toLowerCase();
         const isCabinetSupplement = cabinetNames.some((cn) => nameLC.includes(cn) || cn.includes(nameLC));
         if (isCabinetSupplement) {
-          console.log(`[enrich] "${item.name}" → SKIP (cabinet supplement, trusting AI estimate)`);
+          console.log(`[enrich] SKIP (cabinet supplement, trusting AI estimate)`);
           return { ...item, source: 'ai_estimated' };
         }
 
@@ -340,7 +341,7 @@ Input: "whey protein 1 scoop"
 
         // 2. Curated whole-foods reference table (USDA-sourced, deterministic)
         const wholeFood = wholeFoodsLookup(item.name);
-        console.log(`[enrich] "${item.name}" → wholeFoodsRef=${wholeFood ? 'HIT' : 'MISS'}`);
+        console.log(`[enrich] wholeFoodsRef=${wholeFood ? 'HIT' : 'MISS'}`);
         if (wholeFood) {
           const weightG = item.grams ?? 100;
           const scale = weightG / 100;
@@ -363,7 +364,7 @@ Input: "whey protein 1 scoop"
 
         // 3. Open Food Facts lookup (graceful fallback — never fails the request)
         const offResult = await offLookup(item.name, item.quantity, item.unit);
-        console.log(`[enrich] "${item.name}" → OFF=${offResult ? 'HIT' : 'MISS'}`);
+        console.log(`[enrich] OFF=${offResult ? 'HIT' : 'MISS'}`);
         if (offResult) {
           return {
             ...item,
@@ -382,7 +383,7 @@ Input: "whey protein 1 scoop"
           };
         }
 
-        console.log(`[enrich] "${item.name}" → source=ai_estimated`);
+        console.log(`[enrich] source=ai_estimated`);
         return { ...item, source: 'ai_estimated' };
       })
     );
@@ -410,7 +411,7 @@ Input: "whey protein 1 scoop"
 
     res.json({ success: true, data: { foods: finalFoods, suggestions }, aiUsage, error: null });
   } catch (err) {
-    console.error('[POST /nutrition/parse]', err);
+    logError('[POST /nutrition/parse]', err);
     res.status(500).json({ success: false, data: null, error: 'AI food parsing failed' });
   }
 });
@@ -588,12 +589,12 @@ Example: [{"name":"雞胸肉","brand":"","servingSize":"100g","calories":165,"pr
         }
       }
     } catch (aiErr) {
-      console.warn('[GET /nutrition/search] AI lookup failed:', aiErr);
+      logWarn('[GET /nutrition/search] AI lookup failed:', aiErr);
     }
 
     res.json({ success: true, data: { products, source: 'ai' }, error: null });
   } catch (err) {
-    console.error('[GET /nutrition/search]', err);
+    logError('[GET /nutrition/search]', err);
     res.status(500).json({ success: false, data: null, error: 'Food search failed' });
   }
 });
@@ -659,7 +660,7 @@ router.get('/food-db/search', async (req: AuthRequest, res: Response): Promise<v
 
     res.json({ success: true, data: { results, total: results.length }, error: null });
   } catch (err) {
-    console.error('[GET /nutrition/food-db/search]', err);
+    logError('[GET /nutrition/food-db/search]', err);
     res.status(500).json({ success: false, data: null, error: 'Food database search failed' });
   }
 });
@@ -723,7 +724,7 @@ All nutrient values should be per serving (not per 100g). Return ONLY valid JSON
 
     res.json({ success: true, data: { food }, aiUsage, error: null });
   } catch (err) {
-    console.error('[POST /nutrition/ocr]', err);
+    logError('[POST /nutrition/ocr]', err);
     res.status(500).json({ success: false, data: null, error: 'OCR failed' });
   }
 });
@@ -832,7 +833,7 @@ router.get('/summary', async (req: AuthRequest, res: Response): Promise<void> =>
 
     res.json({ success: true, data: { date: targetDate, category, nutrients, targetBasis, formula }, error: null });
   } catch (err) {
-    console.error('[GET /nutrition/summary]', err);
+    logError('[GET /nutrition/summary]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to get nutrition summary' });
   }
 });
@@ -846,7 +847,7 @@ router.get('/category', async (req: AuthRequest, res: Response): Promise<void> =
     const category: NutritionCategory = doc?.category ?? 'gym';
     res.json({ success: true, data: { category }, error: null });
   } catch (err) {
-    console.error('[GET /nutrition/category]', err);
+    logError('[GET /nutrition/category]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to get nutrition category' });
   }
 });
@@ -884,7 +885,7 @@ router.put('/category', async (req: AuthRequest, res: Response): Promise<void> =
 
     res.json({ success: true, data: { category: doc.category }, error: null });
   } catch (err) {
-    console.error('[PUT /nutrition/category]', err);
+    logError('[PUT /nutrition/category]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to update nutrition category' });
   }
 });
@@ -1110,7 +1111,7 @@ Example: {"nutrients":["calories","protein","carbs","fat"],"goals":{"calories":1
       error: null,
     });
   } catch (err) {
-    console.error('[POST /nutrition/ai-goals]', err);
+    logError('[POST /nutrition/ai-goals]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to generate AI nutrient goals' });
   }
 });
@@ -1139,7 +1140,7 @@ router.get('/custom-config', async (req: AuthRequest, res: Response): Promise<vo
 
     res.json({ success: true, data: { nutrients: doc.nutrients, goals, aiSetupDone: doc.aiSetupDone ?? false }, error: null });
   } catch (err) {
-    console.error('[GET /nutrition/custom-config]', err);
+    logError('[GET /nutrition/custom-config]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to get custom nutrient config' });
   }
 });
@@ -1232,7 +1233,7 @@ router.put('/custom-config', async (req: AuthRequest, res: Response): Promise<vo
 
     res.json({ success: true, data: { nutrients: doc.nutrients, goals: savedGoals, aiSetupDone: doc.aiSetupDone ?? false }, error: null });
   } catch (err) {
-    console.error('[PUT /nutrition/custom-config]', err);
+    logError('[PUT /nutrition/custom-config]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to update custom nutrient config' });
   }
 });
@@ -1403,7 +1404,7 @@ router.get('/recommendations', async (req: AuthRequest, res: Response): Promise<
       error: null,
     });
   } catch (err) {
-    console.error('[GET /nutrition/recommendations]', err);
+    logError('[GET /nutrition/recommendations]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to get recommendations' });
   }
 });
@@ -1435,7 +1436,7 @@ router.get('/days', async (req: AuthRequest, res: Response): Promise<void> => {
 
     res.json({ success: true, data: (days as string[]).sort(), error: null });
   } catch (err) {
-    console.error('[GET /nutrition/days]', err);
+    logError('[GET /nutrition/days]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to get days with entries' });
   }
 });
@@ -1464,7 +1465,7 @@ router.get('/library/search', async (req: AuthRequest, res: Response): Promise<v
 
     res.json({ success: true, data: { items }, error: null });
   } catch (err) {
-    console.error('[GET /nutrition/library/search]', err);
+    logError('[GET /nutrition/library/search]', err);
     res.status(500).json({ success: false, data: null, error: 'Library search failed' });
   }
 });
@@ -1480,7 +1481,7 @@ router.get('/library', async (req: AuthRequest, res: Response): Promise<void> =>
 
     res.json({ success: true, data: { items }, error: null });
   } catch (err) {
-    console.error('[GET /nutrition/library]', err);
+    logError('[GET /nutrition/library]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to get library' });
   }
 });
@@ -1540,7 +1541,7 @@ router.post('/library', async (req: AuthRequest, res: Response): Promise<void> =
 
     res.status(201).json({ success: true, data: item, error: null });
   } catch (err) {
-    console.error('[POST /nutrition/library]', err);
+    logError('[POST /nutrition/library]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to save to library' });
   }
 });
@@ -1596,7 +1597,7 @@ router.patch('/library/:id', async (req: AuthRequest, res: Response): Promise<vo
     const updated = await UserFoodItem.findByIdAndUpdate(id, { $set: updates }, { new: true });
     res.json({ success: true, data: updated, error: null });
   } catch (err) {
-    console.error('[PATCH /nutrition/library/:id]', err);
+    logError('[PATCH /nutrition/library/:id]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to update library item' });
   }
 });
@@ -1627,7 +1628,7 @@ router.delete('/library/:id', async (req: AuthRequest, res: Response): Promise<v
     await UserFoodItem.findByIdAndDelete(id);
     res.json({ success: true, data: { success: true }, error: null });
   } catch (err) {
-    console.error('[DELETE /nutrition/library/:id]', err);
+    logError('[DELETE /nutrition/library/:id]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to delete from library' });
   }
 });
@@ -1643,7 +1644,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     const entries = await MealEntry.find({ userId, date: targetDate }).sort({ createdAt: -1 }).lean();
     res.json({ success: true, data: entries, error: null });
   } catch (err) {
-    console.error('[GET /nutrition]', err);
+    logError('[GET /nutrition]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to get meal entries' });
   }
 });
@@ -1715,7 +1716,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
 
     res.status(201).json({ success: true, data: entry, error: null });
   } catch (err) {
-    console.error('[POST /nutrition]', err);
+    logError('[POST /nutrition]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to create meal entry' });
   }
 });
@@ -1772,7 +1773,7 @@ router.put('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     const updated = await MealEntry.findByIdAndUpdate(id, updates, { new: true });
     res.json({ success: true, data: updated, error: null });
   } catch (err) {
-    console.error('[PUT /nutrition/:id]', err);
+    logError('[PUT /nutrition/:id]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to update meal entry' });
   }
 });
@@ -1803,7 +1804,7 @@ router.delete('/:id', async (req: AuthRequest, res: Response): Promise<void> => 
     await MealEntry.findByIdAndDelete(id);
     res.json({ success: true, data: { success: true }, error: null });
   } catch (err) {
-    console.error('[DELETE /nutrition/:id]', err);
+    logError('[DELETE /nutrition/:id]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to delete meal entry' });
   }
 });

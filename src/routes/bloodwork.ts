@@ -9,6 +9,7 @@ import { HealthProfile } from '../models/HealthProfile';
 import { InsightCache } from '../models/InsightCache';
 import { MODELS } from '../config/models';
 import { buildAiUsage } from '../utils/aiUsage';
+import { logError } from '../utils/logger';
 
 // ─── Multer — memory storage, 10 MB limit, images only ───────────────────────
 const ocrUpload = multer({
@@ -81,7 +82,7 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
 
     res.status(201).json({ success: true, data: entry });
   } catch (error) {
-    console.error('Bloodwork POST error:', error);
+    logError('Bloodwork POST error:', error);
     res.status(500).json({ error: 'Failed to save bloodwork entry' });
   }
 });
@@ -99,7 +100,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
 
     res.json({ success: true, data: entries });
   } catch (error) {
-    console.error('Bloodwork GET error:', error);
+    logError('Bloodwork GET error:', error);
     res.status(500).json({ error: 'Failed to retrieve bloodwork entries' });
   }
 });
@@ -159,7 +160,7 @@ router.put('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 
     res.json({ success: true, data: entry });
   } catch (error) {
-    console.error('Bloodwork PUT error:', error);
+    logError('Bloodwork PUT error:', error);
     res.status(500).json({ error: 'Failed to update bloodwork entry' });
   }
 });
@@ -283,7 +284,7 @@ Rules:
       error: null,
     });
   } catch (err) {
-    console.error('[POST /bloodwork/analyse]', err);
+    logError('[POST /bloodwork/analyse]', err);
     res.status(500).json({ success: false, data: null, error: 'Bloodwork analysis failed' });
   }
 });
@@ -443,7 +444,7 @@ Rules:
 
     res.json({ success: true, data: { ...parsed, aiUsage }, error: null });
   } catch (err) {
-    console.error('[POST /bloodwork/interpret]', err);
+    logError('[POST /bloodwork/interpret]', err);
     res.status(500).json({ success: false, data: null, error: 'Bloodwork interpretation failed' });
   }
 });
@@ -534,7 +535,7 @@ Rules:
 
       res.json({ markers });
     } catch (err) {
-      console.error('[POST /bloodwork/ocr]', err);
+      logError('[POST /bloodwork/ocr]', err);
       // Never surface AI errors as 500 — return graceful fallback
       res.json({ markers: [], error: 'Could not extract values' });
     }

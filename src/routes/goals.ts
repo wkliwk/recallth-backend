@@ -6,6 +6,7 @@ import { GoalCheckIn } from '../models/GoalCheckIn';
 import { CabinetItem } from '../models/CabinetItem';
 import { MODELS } from '../config/models';
 import { buildAiUsage } from '../utils/aiUsage';
+import { logError } from '../utils/logger';
 
 export const goalsRouter = Router();
 goalsRouter.use(authenticate);
@@ -43,7 +44,7 @@ goalsRouter.get('/check-ins', async (req: AuthRequest, res: Response): Promise<v
 
     res.json({ success: true, data: checkIns, error: null });
   } catch (err) {
-    console.error('[GET /goals/check-ins]', err);
+    logError('[GET /goals/check-ins]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to load check-ins' });
   }
 });
@@ -102,7 +103,7 @@ goalsRouter.post('/check-in', async (req: AuthRequest, res: Response): Promise<v
       console.log(`[AI] model=${MODELS.CHAT} input_tokens=${usage?.promptTokenCount} output_tokens=${usage?.candidatesTokenCount} task=goal-check-in`);
       aiUsage = buildAiUsage(MODELS.CHAT, usage?.promptTokenCount, usage?.candidatesTokenCount);
     } catch (aiErr) {
-      console.error('[POST /goals/check-in] AI failed (non-fatal):', aiErr);
+      logError('[POST /goals/check-in] AI failed (non-fatal):', aiErr);
     }
 
     // Upsert the check-in
@@ -114,7 +115,7 @@ goalsRouter.post('/check-in', async (req: AuthRequest, res: Response): Promise<v
 
     res.json({ success: true, data: { checkIn, aiResponse, ...(aiUsage ? { aiUsage } : {}) }, error: null });
   } catch (err) {
-    console.error('[POST /goals/check-in]', err);
+    logError('[POST /goals/check-in]', err);
     res.status(500).json({ success: false, data: null, error: 'Failed to save check-in' });
   }
 });
@@ -162,7 +163,7 @@ Return ONLY valid JSON, no markdown:
 
     res.json({ goals: parsed.goals });
   } catch (err) {
-    console.error('[POST /goals/interpret]', err);
+    logError('[POST /goals/interpret]', err);
     res.status(500).json({ error: 'Failed to interpret goals' });
   }
 });
@@ -246,7 +247,7 @@ Rules:
       const usage = result.response.usageMetadata;
       console.log(`[AI] model=${MODELS.CHAT} input_tokens=${usage?.promptTokenCount} output_tokens=${usage?.candidatesTokenCount} task=goal-insights`);
     } catch (aiErr) {
-      console.error('[POST /goals/insights] AI call failed:', aiErr);
+      logError('[POST /goals/insights] AI call failed:', aiErr);
       res.status(500).json({ error: 'Failed to generate insights' });
       return;
     }
@@ -263,7 +264,7 @@ Rules:
     try {
       parsed = JSON.parse(raw) as typeof parsed;
     } catch (parseErr) {
-      console.error('[POST /goals/insights] JSON parse failed:', parseErr, 'raw:', raw);
+      logError(`[POST /goals/insights] JSON parse failed (raw length=${raw.length}):`, parseErr);
       res.status(500).json({ error: 'Failed to generate insights' });
       return;
     }
@@ -274,7 +275,7 @@ Rules:
       summary: parsed.summary,
     });
   } catch (err) {
-    console.error('[POST /goals/insights]', err);
+    logError('[POST /goals/insights]', err);
     res.status(500).json({ error: 'Failed to generate insights' });
   }
 });

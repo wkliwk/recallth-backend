@@ -4,6 +4,7 @@ import { HealthProfile } from '../models/HealthProfile';
 import { CabinetItem } from '../models/CabinetItem';
 import { checkCabinetInteractions } from '../services/interactionChecker';
 import { computeWellnessScore } from '../services/wellnessScore';
+import { logError } from '../utils/logger';
 
 const router = Router();
 
@@ -45,7 +46,7 @@ router.get('/score', async (req: AuthRequest, res: Response): Promise<void> => {
       error: null,
     });
   } catch (err) {
-    console.error('[wellness/score] error:', err);
+    logError('[wellness/score] error:', err);
     res.status(500).json({
       success: false,
       data: null,

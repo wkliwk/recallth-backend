@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { Types } from 'mongoose';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { BodyStatEntry } from '../models/BodyStatEntry';
+import { logError } from '../utils/logger';
 
 const router = Router();
 
@@ -53,7 +54,7 @@ router.post('/', authenticate, async (req: AuthRequest, res: Response) => {
     const doc = await BodyStatEntry.create(entry);
     res.status(201).json({ success: true, data: doc });
   } catch (error) {
-    console.error('[POST /body-stats]', error);
+    logError('[POST /body-stats]', error);
     res.status(500).json({ success: false, error: 'Failed to save body stat entry' });
   }
 });
@@ -86,7 +87,7 @@ router.get('/latest', authenticate, async (req: AuthRequest, res: Response) => {
 
     res.json({ success: true, data: result });
   } catch (error) {
-    console.error('[GET /body-stats/latest]', error);
+    logError('[GET /body-stats/latest]', error);
     res.status(500).json({ success: false, error: 'Failed to retrieve latest body stats' });
   }
 });
@@ -121,7 +122,7 @@ router.get('/', authenticate, async (req: AuthRequest, res: Response) => {
 
     res.json({ success: true, data: entries });
   } catch (error) {
-    console.error('[GET /body-stats]', error);
+    logError('[GET /body-stats]', error);
     res.status(500).json({ success: false, error: 'Failed to retrieve body stat entries' });
   }
 });
@@ -166,7 +167,7 @@ router.put('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     await entry.save();
     res.json({ success: true, data: entry });
   } catch (error) {
-    console.error('[PUT /body-stats/:id]', error);
+    logError('[PUT /body-stats/:id]', error);
     res.status(500).json({ success: false, error: 'Failed to update body stat entry' });
   }
 });
@@ -188,7 +189,7 @@ router.delete('/:id', authenticate, async (req: AuthRequest, res: Response) => {
 
     res.json({ success: true, data: null });
   } catch (error) {
-    console.error('[DELETE /body-stats/:id]', error);
+    logError('[DELETE /body-stats/:id]', error);
     res.status(500).json({ success: false, error: 'Failed to delete body stat entry' });
   }
 });

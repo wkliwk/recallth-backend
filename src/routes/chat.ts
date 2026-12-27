@@ -8,6 +8,7 @@ import { HealthProfile } from '../models/HealthProfile';
 import { CabinetItem } from '../models/CabinetItem';
 import { ExerciseSession } from '../models/ExerciseSession';
 import { MODELS } from '../config/models';
+import { logError } from '../utils/logger';
 
 const getGenAI = () => {
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
@@ -518,7 +519,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
       res.status(400).json({ success: false, error: `Unknown action type: ${type}`, data: null });
     }
   } catch (err) {
-    console.error('[POST /chat/apply-action]', err);
+    logError('[POST /chat/apply-action]', err);
     res.status(500).json({ success: false, error: 'Failed to apply action', data: null });
   }
 });
@@ -588,7 +589,7 @@ Return ONLY valid JSON in this exact format (no markdown, no extra text):
 
     res.status(200).json({ success: true, error: null, data: { meals } });
   } catch (err) {
-    console.error('[GET /chat/meal-suggestions]', err);
+    logError('[GET /chat/meal-suggestions]', err);
     res.status(500).json({ success: false, error: 'Failed to generate meal suggestions', data: null });
   }
 });
@@ -659,7 +660,7 @@ Return ONLY valid JSON (no markdown):
 
     res.status(200).json({ success: true, error: null, data: gymNutrition });
   } catch (err) {
-    console.error('[GET /chat/gym-nutrition]', err);
+    logError('[GET /chat/gym-nutrition]', err);
     res.status(500).json({ success: false, error: 'Failed to generate gym nutrition advice', data: null });
   }
 });
