@@ -47,7 +47,7 @@ npm run dev
    fly secrets set PEXELS_API_KEY="your-pexels-key"                             # image lookups
    ```
    The server exits at startup with a clear message if `MONGODB_URI`, `JWT_SECRET` or `GOOGLE_GEMINI_API_KEY` is missing. See `.env.example` for the full list of variables.
-   Get a free Gemini API key at: aistudio.google.com → Get API Key (free tier: 15 RPM, 1M tokens/day)
+   Get a Gemini API key at: aistudio.google.com → Get API Key. A free-tier key (15 RPM, 1M tokens/day) is for local development with synthetic data only; production must use a paid-tier key (see #326).
 5. Deploy: `fly deploy`
 
 ### MongoDB
