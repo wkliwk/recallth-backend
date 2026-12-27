@@ -1293,7 +1293,7 @@ router.get('/reaction-insights', async (req: AuthRequest, res: Response): Promis
 
   // Resolve cabinetItemId → name using current cabinet items
   const itemIds = [...new Set(logs.map((l) => l.cabinetItemId.toString()))];
-  const cabinetItems = await CabinetItem.find({ _id: { $in: itemIds } }).lean();
+  const cabinetItems = await CabinetItem.find({ _id: { $in: itemIds }, userId }).lean();
   const itemNameMap = new Map(cabinetItems.map((i) => [(i._id as Types.ObjectId).toString(), i.name]));
 
   for (const log of logs) {

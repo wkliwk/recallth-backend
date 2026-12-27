@@ -5,6 +5,7 @@ import { IntakeLog } from '../models/IntakeLog';
 import { DoseLog } from '../models/DoseLog';
 import { DoseEffect } from '../models/DoseEffect';
 import { UserSettings } from '../models/UserSettings';
+import { assertOwnsCabinetItem } from '../utils/ownership';
 
 const router = Router();
 
@@ -224,6 +225,8 @@ router.post('/effect', authenticate, async (req: AuthRequest, res: Response): Pr
       res.status(400).json({ success: false, data: null, error: 'supplementName is required' });
       return;
     }
+
+    if (!(await assertOwnsCabinetItem(userId, supplementId, res))) return;
 
     // Validate that the dose log exists and belongs to this user
     const doseLog = await DoseLog.findOne({ _id: new Types.ObjectId(doseLogId), userId }).lean();

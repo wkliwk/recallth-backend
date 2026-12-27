@@ -67,7 +67,7 @@ router.get('/pdf', async (req: AuthRequest, res: Response): Promise<void> => {
 
   // Resolve supplement names for side effects
   const allItemIds = [...new Set(sideEffects.map((s) => s.cabinetItemId.toString()))];
-  const allItems = await CabinetItem.find({ _id: { $in: allItemIds } }).lean();
+  const allItems = await CabinetItem.find({ _id: { $in: allItemIds }, userId }).lean();
   const itemNameMap = new Map(allItems.map((i) => [(i._id as Types.ObjectId).toString(), i.name]));
 
   // Fetch interactions (non-fatal)
