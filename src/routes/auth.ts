@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
 import { User } from '../models/User';
 import { PasswordResetToken } from '../models/PasswordResetToken';
-import { authenticate, AuthRequest } from '../middleware/auth';
+import { authenticate, invalidateAuthCache, AuthRequest } from '../middleware/auth';
 import { Resend } from 'resend';
 import * as crypto from 'crypto';
 import { BloodworkEntry } from '../models/BloodworkEntry';
@@ -252,6 +252,7 @@ router.post('/reset-password', async (req: Request, res: Response): Promise<void
   const hashed = await bcrypt.hash(password, SALT_ROUNDS);
   await User.findByIdAndUpdate(resetToken.userId, { password: hashed });
   await PasswordResetToken.deleteOne({ _id: resetToken._id });
+  invalidateAuthCache(String(resetToken.userId));
 
   res.json({ success: true, data: null, error: null });
 });
@@ -286,6 +287,7 @@ router.delete('/account', authenticate, async (req: AuthRequest, res: Response):
   ]);
 
   await User.deleteOne({ _id: userId });
+  invalidateAuthCache(userId);
 
   res.json({ success: true, data: null, error: null });
 });

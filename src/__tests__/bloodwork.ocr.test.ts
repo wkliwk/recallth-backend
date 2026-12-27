@@ -27,7 +27,16 @@ jest.mock('@google/generative-ai', () => ({
 
 jest.mock('jsonwebtoken', () => ({
   ...jest.requireActual<typeof import('jsonwebtoken')>('jsonwebtoken'),
-  verify: jest.fn().mockReturnValue({ userId: 'test-user-id' }),
+  verify: jest.fn().mockReturnValue({ userId: '64b7f0f0f0f0f0f0f0f0f0f0' }),
+}));
+
+// authenticate() now confirms the user exists (#321)
+jest.mock('../models/User', () => ({
+  User: {
+    findById: () => ({
+      select: () => ({ lean: async () => ({ _id: '64b7f0f0f0f0f0f0f0f0f0f0' }) }),
+    }),
+  },
 }));
 
 // ── Build a minimal Express app with just the bloodwork router ────────────────
