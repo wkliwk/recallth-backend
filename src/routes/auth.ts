@@ -8,6 +8,7 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 import { Resend } from 'resend';
 import * as crypto from 'crypto';
 import { deleteUserData } from '../services/accountDeletion';
+import { logError } from '../utils/logger';
 
 const router = Router();
 const SALT_ROUNDS = 12;
@@ -252,7 +253,7 @@ router.delete('/account', authenticate, async (req: AuthRequest, res: Response):
   try {
     await deleteUserData(userId);
   } catch (err) {
-    console.error('Account deletion failed', err);
+    logError('Account deletion failed', err);
     res.status(500).json({
       success: false,
       data: null,

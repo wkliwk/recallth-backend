@@ -10,6 +10,7 @@ jest.mock('../middleware/auth', () => ({
     req.userId = req.headers['x-test-user'];
     next();
   },
+  invalidateAuthCache: jest.fn(),
 }));
 const mockDelete = jest.fn();
 jest.mock('../services/accountDeletion', () => ({
@@ -44,5 +45,13 @@ describe('DELETE /auth/account', () => {
     expect(res.status).toBe(500);
     expect(res.body.success).toBe(false);
     expect(res.body.error).toMatch(/try again/i);
+  });
+
+  it('logs only a summarized error (never the raw error object) on failure', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockDelete.mockRejectedValue(new Error('boom'));
+    await request(app).delete('/auth/account').set('x-test-user', 'u1');
+    expect(spy).toHaveBeenCalledWith('Account deletion failed', 'Error: boom');
+    spy.mockRestore();
   });
 });
