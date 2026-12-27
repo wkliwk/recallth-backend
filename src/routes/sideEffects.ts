@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import mongoose, { Types } from 'mongoose';
 import { AuthRequest } from '../middleware/auth';
 import { SideEffect } from '../models/SideEffect';
+import { assertOwnsCabinetItem } from '../utils/ownership';
 
 const router = Router();
 
@@ -31,6 +32,8 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     res.status(400).json({ success: false, data: null, error: 'rating must be a number between 1 and 5' });
     return;
   }
+
+  if (!(await assertOwnsCabinetItem(userId, cabinetItemId, res))) return;
 
   const entry = await SideEffect.create({
     userId,

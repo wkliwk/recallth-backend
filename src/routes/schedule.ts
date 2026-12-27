@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { Types } from 'mongoose';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { DoseLog } from '../models/DoseLog';
+import { assertOwnsCabinetItem } from '../utils/ownership';
 
 const router = Router();
 router.use(authenticate);
@@ -30,6 +31,8 @@ router.post('/log-dose', async (req: AuthRequest, res: Response): Promise<void> 
       res.status(400).json({ success: false, data: null, error: 'supplementName is required' });
       return;
     }
+
+    if (!(await assertOwnsCabinetItem(userId, String(supplementId), res))) return;
 
     const takenAtDate = takenAt ? new Date(String(takenAt)) : new Date();
     if (isNaN(takenAtDate.getTime())) {
