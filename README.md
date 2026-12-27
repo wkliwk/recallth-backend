@@ -38,8 +38,15 @@ npm run dev
    fly secrets set MONGODB_URI="your-atlas-connection-string"
    fly secrets set JWT_SECRET="your-jwt-secret-min-32-chars"
    fly secrets set GOOGLE_GEMINI_API_KEY="your-gemini-api-key"
-   fly secrets set GOOGLE_CLIENT_ID="your-client-id.apps.googleusercontent.com"
    ```
+   Optional secrets (the server logs a warning at startup if they are unset):
+   ```
+   fly secrets set GOOGLE_CLIENT_ID="your-client-id.apps.googleusercontent.com"  # Google sign-in
+   fly secrets set RESEND_API_KEY="your-resend-key"                             # password reset emails
+   fly secrets set FRONTEND_URL="https://your-frontend-url"                     # links in reset emails
+   fly secrets set PEXELS_API_KEY="your-pexels-key"                             # image lookups
+   ```
+   The server exits at startup with a clear message if `MONGODB_URI`, `JWT_SECRET` or `GOOGLE_GEMINI_API_KEY` is missing. See `.env.example` for the full list of variables.
    Get a free Gemini API key at: aistudio.google.com → Get API Key (free tier: 15 RPM, 1M tokens/day)
 5. Deploy: `fly deploy`
 
