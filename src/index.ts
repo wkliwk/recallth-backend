@@ -1,8 +1,8 @@
 import express from 'express';
-import cors from 'cors';
 import dotenv from 'dotenv';
 import { connectDB } from './utils/db';
 import { errorHandler } from './middleware/errorHandler';
+import { configureSecurity, jsonBodyParser } from './middleware/security';
 import healthRouter from './routes/health';
 import authRouter from './routes/auth';
 import authGoogleRouter from './routes/authGoogle';
@@ -38,8 +38,8 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+configureSecurity(app); // helmet + CORS allow-list (CORS_ORIGINS)
+app.use(jsonBodyParser()); // 1 MB default, 10 MB only on authenticated base64-image routes
 
 // Routes
 app.use('/health', healthRouter);

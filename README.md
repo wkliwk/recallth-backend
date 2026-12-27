@@ -65,9 +65,20 @@ After deploy: `fly status` → the URL is `https://recallth-backend.fly.dev`
 fly deploy
 ```
 
-### CORS
+### CORS, headers and body limits
 
-In production, `CORS_ORIGIN` should be set to the exact Vercel frontend URL (e.g. `https://recallth.vercel.app`). In development it defaults to `http://localhost:3000`.
+`src/middleware/security.ts`:
+
+- **CORS allow-list.** Allowed origins = `https://recallth.app`, `https://www.recallth.app`, `https://recallth-web.vercel.app`,
+  `https://recallth.vercel.app`, `FRONTEND_URL` (if set) and every entry of `CORS_ORIGINS` (comma separated, exact
+  origins, e.g. a Vercel preview URL). `http://localhost:*` / `127.0.0.1` are allowed only when `NODE_ENV` is not
+  `production`. Requests without an `Origin` header (the native mobile app, curl) are always served. Other origins get no
+  `Access-Control-Allow-Origin` header.
+- **helmet** default headers (cross-origin resource policy relaxed to `cross-origin` so `/img/image-proxy` works in `<img>`); `X-Powered-By` is removed.
+- **JSON body limit** `JSON_BODY_LIMIT` (default `1mb`). Only authenticated `POST`s to `/cabinet/scan`, `/cabinet/identify`,
+  `/cabinet/product-image`, `/chat` and `/nutrition/ocr` (base64 images) use `JSON_IMAGE_BODY_LIMIT` (default `10mb`).
+- **Errors.** The full error is logged server-side; clients get `Internal Server Error` for 5xx and the real message only for
+  explicit operational 4xx errors.
 
 ## CI
 
