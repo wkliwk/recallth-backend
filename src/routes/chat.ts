@@ -5,7 +5,7 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 import { processChat, checkRateLimit } from '../services/chatService';
 import { Conversation } from '../models/Conversation';
 import { HealthProfile } from '../models/HealthProfile';
-import { CabinetItem } from '../models/CabinetItem';
+import { CabinetItem, CabinetItemType } from '../models/CabinetItem';
 import { ExerciseSession } from '../models/ExerciseSession';
 import { MODELS } from '../config/models';
 
@@ -272,7 +272,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
       const item = await CabinetItem.create({
         userId: userObjectId,
         name,
-        type: (data.type as string) || 'supplement',
+        type: ((data.type as string) || 'supplement') as CabinetItemType,
         dosage: (data.dosage as string) || undefined,
         frequency: (data.frequency as string) || undefined,
         timing: (data.timing as string) || undefined,
@@ -366,7 +366,7 @@ chatRouter.post('/apply-action', async (req: AuthRequest, res: Response): Promis
         activityType: activityType.trim(),
         date,
         durationMinutes: typeof data.durationMinutes === 'number' ? data.durationMinutes : 0,
-        intensity: typeof data.intensity === 'string' ? data.intensity : 'moderate',
+        intensity: (typeof data.intensity === 'string' ? data.intensity : 'moderate') as 'easy' | 'moderate' | 'hard',
         notes: typeof data.notes === 'string' ? data.notes.trim() : undefined,
         ...(exercises.length > 0 ? { exercises } : {}),
       });
