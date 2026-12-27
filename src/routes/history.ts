@@ -8,6 +8,7 @@ import { CabinetChangeLog } from '../models/CabinetChangeLog';
 import { CabinetItem } from '../models/CabinetItem';
 import { MODELS } from '../config/models';
 import { buildAiUsage } from '../utils/aiUsage';
+import { escapeRegex, parseSearchParam } from '../utils/escapeRegex';
 
 const getGenAI = () => {
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
@@ -87,7 +88,12 @@ historyRouter.get('/conversations', async (req: AuthRequest, res: Response): Pro
 historyRouter.get('/conversations/search', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const userId = req.userId as string;
-    const q = String(req.query.q ?? '').trim();
+    const qParam = parseSearchParam(req.query.q ?? '', 'q');
+    if (!qParam.ok) {
+      res.status(400).json({ success: false, error: qParam.error, data: null });
+      return;
+    }
+    const q = qParam.value;
 
     if (!q) {
       res.status(400).json({ success: false, error: 'q query parameter is required', data: null });
@@ -97,7 +103,7 @@ historyRouter.get('/conversations/search', async (req: AuthRequest, res: Respons
     const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>);
 
     // Case-insensitive regex search across message content
-    const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const regex = new RegExp(escapeRegex(q), 'i');
 
     const matchStage = {
       userId: new Types.ObjectId(userId),
@@ -126,7 +132,7 @@ historyRouter.get('/conversations/search', async (req: AuthRequest, res: Respons
                         $filter: {
                           input: '$messages',
                           as: 'msg',
-                          cond: { $regexMatch: { input: '$$msg.content', regex: q, options: 'i' } },
+                          cond: { $regexMatch: { input: '$$msg.content', regex: escapeRegex(q), options: 'i' } },
                         },
                       },
                       0,

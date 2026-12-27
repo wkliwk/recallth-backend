@@ -20,6 +20,7 @@ import { normalizeIdentify } from '../utils/identify';
 import { pickProductImage, ImageChooser } from '../utils/pageImage';
 import { parseReferences, buildReferences, Reference, MAX_REFERENCES } from '../utils/references';
 import { normalizeDoseFields, composeLegacyDosage } from '../utils/dose';
+import { escapeRegex, parseSearchParam } from '../utils/escapeRegex';
 import { getCached, setCached } from '../models/AiCache';
 
 async function resolveScopedUserId(
@@ -258,8 +259,13 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     }
   }
 
-  if (req.query.search) {
-    const regex = new RegExp(req.query.search as string, 'i');
+  if (req.query.search !== undefined && req.query.search !== '') {
+    const search = parseSearchParam(req.query.search, 'search');
+    if (!search.ok) {
+      res.status(400).json({ success: false, data: null, error: search.error });
+      return;
+    }
+    const regex = new RegExp(escapeRegex(search.value), 'i');
     query['$or'] = [{ name: regex }, { brand: regex }, { type: regex }];
   }
 
