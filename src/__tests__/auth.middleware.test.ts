@@ -149,4 +149,12 @@ describe('authenticate', () => {
     const res = await get(sign(ID));
     expect(res.status).toBe(500);
   });
+
+  it('logs only a summarized error (never the raw error object) when lookup fails', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    dbError = new Error('db down');
+    await get(sign(ID));
+    expect(spy).toHaveBeenCalledWith('authenticate: user lookup failed', 'Error: db down');
+    spy.mockRestore();
+  });
 });

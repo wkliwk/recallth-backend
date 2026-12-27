@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 import { User } from '../models/User';
+import { logError } from '../utils/logger';
 
 export interface AuthRequest extends Request {
   userId?: string;
@@ -94,7 +95,7 @@ export const authenticate = async (
       return;
     }
   } catch (err) {
-    console.error('authenticate: user lookup failed', err);
+    logError('authenticate: user lookup failed', err);
     res.status(500).json({ success: false, data: null, error: 'Authentication unavailable' });
     return;
   }
