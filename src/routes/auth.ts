@@ -7,22 +7,8 @@ import { PasswordResetToken } from '../models/PasswordResetToken';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { Resend } from 'resend';
 import * as crypto from 'crypto';
-import { BloodworkEntry } from '../models/BloodworkEntry';
-import { BodyStatEntry } from '../models/BodyStatEntry';
-import { CabinetItem } from '../models/CabinetItem';
-import { CabinetChangeLog } from '../models/CabinetChangeLog';
-import { Conversation } from '../models/Conversation';
-import { DailyLog } from '../models/DailyLog';
-import { DoseLog } from '../models/DoseLog';
-import { ExtractionReview } from '../models/ExtractionReview';
-import { GoalCheckIn } from '../models/GoalCheckIn';
-import { HealthProfile } from '../models/HealthProfile';
-import { InsightCache } from '../models/InsightCache';
-import { IntakeLog } from '../models/IntakeLog';
-import { MealEntry, UserNutritionCategory, UserNutritionCustomConfig } from '../models/Nutrition';
-import { SideEffect } from '../models/SideEffect';
-import { UserFoodItem } from '../models/UserFoodItem';
-import { UserSettings } from '../models/UserSettings';
+import { deleteUserData } from '../services/accountDeletion';
+import { logError } from '../utils/logger';
 
 const router = Router();
 const SALT_ROUNDS = 12;
@@ -264,28 +250,17 @@ router.delete('/account', authenticate, async (req: AuthRequest, res: Response):
     return;
   }
 
-  await Promise.all([
-    BloodworkEntry.deleteMany({ userId }),
-    BodyStatEntry.deleteMany({ userId }),
-    CabinetItem.deleteMany({ userId }),
-    CabinetChangeLog.deleteMany({ userId }),
-    Conversation.deleteMany({ userId }),
-    DailyLog.deleteMany({ userId }),
-    DoseLog.deleteMany({ userId }),
-    ExtractionReview.deleteMany({ userId }),
-    GoalCheckIn.deleteMany({ userId }),
-    HealthProfile.deleteOne({ userId }),
-    InsightCache.deleteMany({ userId }),
-    IntakeLog.deleteMany({ userId }),
-    MealEntry.deleteMany({ userId }),
-    UserNutritionCategory.deleteMany({ userId }),
-    UserNutritionCustomConfig.deleteMany({ userId }),
-    SideEffect.deleteMany({ userId }),
-    UserFoodItem.deleteMany({ userId }),
-    UserSettings.deleteOne({ userId }),
-  ]);
-
-  await User.deleteOne({ _id: userId });
+  try {
+    await deleteUserData(userId);
+  } catch (err) {
+    logError('Account deletion failed', err);
+    res.status(500).json({
+      success: false,
+      data: null,
+      error: 'Account deletion did not finish. Your account still exists; please try again.',
+    });
+    return;
+  }
 
   res.json({ success: true, data: null, error: null });
 });
