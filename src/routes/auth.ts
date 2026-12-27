@@ -23,6 +23,7 @@ import { MealEntry, UserNutritionCategory, UserNutritionCustomConfig } from '../
 import { SideEffect } from '../models/SideEffect';
 import { UserFoodItem } from '../models/UserFoodItem';
 import { UserSettings } from '../models/UserSettings';
+import { validateNewPassword, normalizeEmail, dummyPasswordCompare, MAX_PASSWORD_BYTES } from '../utils/credentials';
 
 const router = Router();
 const SALT_ROUNDS = 12;
@@ -36,19 +37,29 @@ router.post('/register', async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  if (password.length < 8) {
-    res.status(400).json({ success: false, data: null, error: 'Password must be at least 8 characters' });
+  const normalizedEmail = normalizeEmail(email);
+  if (!normalizedEmail) {
+    res.status(400).json({ success: false, data: null, error: 'A valid email address is required' });
     return;
   }
 
-  const existing = await User.findOne({ email: email.toLowerCase() });
+  const passwordError = validateNewPassword(password);
+  if (passwordError) {
+    res.status(400).json({ success: false, data: null, error: passwordError });
+    return;
+  }
+
+  // Product keeps an explicit "already registered" answer so users know to sign in instead
+  // (there is no email-verification flow to carry a generic response). This is a known, accepted
+  // enumeration vector; it is mitigated by the per-IP/email rate limit on /auth/register.
+  const existing = await User.findOne({ email: normalizedEmail });
   if (existing) {
     res.status(409).json({ success: false, data: null, error: 'Email already registered' });
     return;
   }
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-  const user = await User.create({ email: email.toLowerCase(), passwordHash });
+  const user = await User.create({ email: normalizedEmail, passwordHash });
 
   const secret = process.env.JWT_SECRET!;
   const token = jwt.sign({ userId: user._id.toString() }, secret, { expiresIn: '30d' });
@@ -69,18 +80,21 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const user = await User.findOne({ email: email.toLowerCase() });
-  if (!user) {
-    res.status(401).json({ success: false, data: null, error: 'Invalid credentials' });
+  if (typeof email !== 'string' || typeof password !== 'string' || email.length > 254) {
+    res.status(400).json({ success: false, data: null, error: 'Email and password are required' });
+    return;
+  }
+  if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+    res.status(400).json({ success: false, data: null, error: `Password must be at most ${MAX_PASSWORD_BYTES} bytes` });
     return;
   }
 
-  if (!user.passwordHash) {
-    res.status(401).json({ success: false, data: null, error: 'No password set for this account. Please sign in with Google, or set a password in your account settings.' });
-    return;
-  }
-  const valid = await bcrypt.compare(password, user.passwordHash);
-  if (!valid) {
+  // Unknown email, Google-only account and wrong password all return the same 401 after the same bcrypt work.
+  const user = await User.findOne({ email: email.trim().toLowerCase() });
+  const valid = user?.passwordHash
+    ? await bcrypt.compare(password, user.passwordHash)
+    : await dummyPasswordCompare(password);
+  if (!user || !valid) {
     res.status(401).json({ success: false, data: null, error: 'Invalid credentials' });
     return;
   }
@@ -104,8 +118,9 @@ router.post('/set-password', authenticate, async (req: AuthRequest, res: Respons
     return;
   }
 
-  if (password.length < 8) {
-    res.status(400).json({ success: false, data: null, error: 'Password must be at least 8 characters' });
+  const passwordError = validateNewPassword(password);
+  if (passwordError) {
+    res.status(400).json({ success: false, data: null, error: passwordError });
     return;
   }
 

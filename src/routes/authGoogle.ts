@@ -27,12 +27,29 @@ router.post('/google', async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const client = getGoogleClient();
-  const ticket = await client.verifyIdToken({ idToken, audience: clientId });
-  const payload = ticket.getPayload();
+  if (typeof idToken !== 'string') {
+    res.status(400).json({ success: false, data: null, error: 'idToken is required' });
+    return;
+  }
+
+  let payload;
+  try {
+    const client = getGoogleClient();
+    const ticket = await client.verifyIdToken({ idToken, audience: clientId });
+    payload = ticket.getPayload();
+  } catch {
+    res.status(401).json({ success: false, data: null, error: 'Invalid Google token' });
+    return;
+  }
 
   if (!payload || !payload.email) {
     res.status(401).json({ success: false, data: null, error: 'Invalid Google token' });
+    return;
+  }
+
+  // Never trust (or auto-link by) an email Google has not verified.
+  if (payload.email_verified !== true) {
+    res.status(403).json({ success: false, data: null, error: 'Unable to sign in with Google' });
     return;
   }
 
