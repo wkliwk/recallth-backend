@@ -77,7 +77,7 @@ fly deploy
 - **helmet** default headers (cross-origin resource policy relaxed to `cross-origin` so `/img/image-proxy` works in `<img>`); `X-Powered-By` is removed.
 - **JSON body limit** `JSON_BODY_LIMIT` (default `1mb`). Only authenticated `POST`s to `/cabinet/scan`, `/cabinet/identify`,
   `/cabinet/product-image`, `/chat` and `/nutrition/ocr` (base64 images) use `JSON_IMAGE_BODY_LIMIT` (default `10mb`).
-- **Errors.** The full error is logged server-side; clients get `Internal Server Error` for 5xx and the real message only for
+- **Errors.** The error is logged server-side (redacted per #332); clients get `Internal Server Error` for 5xx and the real message only for
   explicit operational 4xx errors.
 
 ## CI
