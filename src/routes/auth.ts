@@ -27,11 +27,22 @@ import { UserSettings } from '../models/UserSettings';
 const router = Router();
 const SALT_ROUNDS = 12;
 
+// bcrypt silently ignores bytes after 72, so longer passwords are rejected rather than truncated.
+const PASSWORD_MAX_BYTES = 72;
+const RESET_TOKEN_FORMAT = /^[0-9a-f]{64}$/; // crypto.randomBytes(32).toString('hex')
+const RESET_TOKEN_HASH_PREFIX = 'sha256:';
+
+// Prefix keeps a hash stored at rest from ever matching the legacy plaintext (raw) lookup.
+const hashResetToken = (raw: string): string =>
+  RESET_TOKEN_HASH_PREFIX + crypto.createHash('sha256').update(raw).digest('hex');
+
+const isString = (v: unknown): v is string => typeof v === 'string';
+
 // POST /auth/register
 router.post('/register', async (req: Request, res: Response): Promise<void> => {
-  const { email, password } = req.body;
+  const { email, password } = req.body as { email?: unknown; password?: unknown };
 
-  if (!email || !password) {
+  if (!isString(email) || !isString(password) || !email || !password) {
     res.status(400).json({ success: false, data: null, error: 'Email and password are required' });
     return;
   }
@@ -62,9 +73,9 @@ router.post('/register', async (req: Request, res: Response): Promise<void> => {
 
 // POST /auth/login
 router.post('/login', async (req: Request, res: Response): Promise<void> => {
-  const { email, password } = req.body;
+  const { email, password } = req.body as { email?: unknown; password?: unknown };
 
-  if (!email || !password) {
+  if (!isString(email) || !isString(password) || !email || !password) {
     res.status(400).json({ success: false, data: null, error: 'Email and password are required' });
     return;
   }
@@ -193,8 +204,8 @@ router.post('/link-google', authenticate, async (req: AuthRequest, res: Response
 
 // POST /auth/forgot-password — send a password reset email
 router.post('/forgot-password', async (req: Request, res: Response): Promise<void> => {
-  const { email } = req.body as { email?: string };
-  if (!email) {
+  const { email } = req.body as { email?: unknown };
+  if (!isString(email) || !email) {
     res.status(400).json({ success: false, data: null, error: 'Email is required' });
     return;
   }
@@ -211,7 +222,7 @@ router.post('/forgot-password', async (req: Request, res: Response): Promise<voi
 
   const rawToken = crypto.randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
-  await PasswordResetToken.create({ userId: user._id, token: rawToken, expiresAt });
+  await PasswordResetToken.create({ userId: user._id, token: hashResetToken(rawToken), expiresAt });
 
   const resendApiKey = process.env.RESEND_API_KEY;
   if (resendApiKey) {
@@ -233,25 +244,47 @@ router.post('/forgot-password', async (req: Request, res: Response): Promise<voi
 
 // POST /auth/reset-password — set a new password using a valid reset token
 router.post('/reset-password', async (req: Request, res: Response): Promise<void> => {
-  const { token, password } = req.body as { token?: string; password?: string };
-  if (!token || !password) {
-    res.status(400).json({ success: false, data: null, error: 'Token and password are required' });
+  const { token, password } = req.body as { token?: unknown; password?: unknown };
+
+  // Validate shape BEFORE any query: a non-string token (e.g. {"$ne":null}) would otherwise be
+  // interpreted by Mongo as an operator and match any pending reset.
+  if (!isString(token) || !RESET_TOKEN_FORMAT.test(token) || !isString(password)) {
+    res.status(400).json({ success: false, data: null, error: 'Invalid or expired reset link' });
     return;
   }
   if (password.length < 8) {
     res.status(400).json({ success: false, data: null, error: 'Password must be at least 8 characters' });
     return;
   }
+  if (Buffer.byteLength(password, 'utf8') > PASSWORD_MAX_BYTES) {
+    res.status(400).json({ success: false, data: null, error: 'Password must be at most 72 bytes' });
+    return;
+  }
 
-  const resetToken = await PasswordResetToken.findOne({ token, expiresAt: { $gt: new Date() } });
+  const hashed = await bcrypt.hash(password, SALT_ROUNDS);
+
+  // Atomically claim (find + delete) the token so it can only be used once, even under concurrent
+  // requests. The raw value is also accepted so tokens issued before hashing (plaintext at rest)
+  // work for their remaining TTL; both candidates are strings.
+  const resetToken = await PasswordResetToken.findOneAndDelete({
+    token: { $in: [hashResetToken(token), token] },
+    expiresAt: { $gt: new Date() },
+  });
   if (!resetToken) {
     res.status(400).json({ success: false, data: null, error: 'Invalid or expired reset link' });
     return;
   }
 
-  const hashed = await bcrypt.hash(password, SALT_ROUNDS);
-  await User.findByIdAndUpdate(resetToken.userId, { password: hashed });
-  await PasswordResetToken.deleteOne({ _id: resetToken._id });
+  // The field is `passwordHash` (the old code wrote `password`, which strict mode dropped).
+  const updated = await User.findOneAndUpdate(
+    { _id: resetToken.userId },
+    { $set: { passwordHash: hashed, passwordChangedAt: new Date() } },
+    { new: true }
+  );
+  if (!updated) {
+    res.status(400).json({ success: false, data: null, error: 'Invalid or expired reset link' });
+    return;
+  }
 
   res.json({ success: true, data: null, error: null });
 });

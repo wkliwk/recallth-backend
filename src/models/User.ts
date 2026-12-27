@@ -3,6 +3,8 @@ import mongoose, { Document, Schema } from 'mongoose';
 export interface IUser extends Document {
   email: string;
   passwordHash?: string;
+  /** Set on password reset; JWT revocation against this is tracked in #321. */
+  passwordChangedAt?: Date;
   googleId?: string;
   displayName?: string;
   isAdmin: boolean;
@@ -21,6 +23,9 @@ const UserSchema = new Schema<IUser>(
     },
     passwordHash: {
       type: String,
+    },
+    passwordChangedAt: {
+      type: Date,
     },
     googleId: {
       type: String,
