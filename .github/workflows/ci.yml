@@ -27,6 +27,9 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Dependency audit (production, high+)
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Notify Telegram
         if: always()
         run: |
