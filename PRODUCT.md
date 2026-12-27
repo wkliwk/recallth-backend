@@ -62,6 +62,15 @@
   - Profile change log (weight changes, supplement additions/removals)
   - Searchable history
 
+### 6. Account Deletion & Data Retention
+- **Description:** `DELETE /auth/account` permanently deletes the user, their family members and all data of both (health profile, cabinet, logs, bloodwork, exercise, dose effects, digests, conversations, photos stored as data URLs, share links).
+- **User flow:** Settings -> Delete account -> confirm -> account and data removed; on failure the account still exists and the user can retry.
+- **Acceptance criteria:**
+  - No document keyed by the user id or any family member id remains in any collection (enforced by `src/__tests__/accountDeletion.test.ts`)
+  - Adding a model with `userId`/`ownerId` without registering it in `src/services/accountDeletion.ts` fails CI
+  - A failed deletion returns 500, keeps the account, and can be retried
+- **Retention notes:** Shared caches and anonymous community food contributions have no user reference and are not deleted. MongoDB Atlas backups/snapshots may retain deleted data until they expire; the Atlas backup policy has NOT been verified and must be documented in the privacy policy.
+
 ## Out of Scope (MVP)
 - Medical diagnosis or treatment prescriptions
 - Replacing doctor consultations
