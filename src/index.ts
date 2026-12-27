@@ -32,6 +32,7 @@ import { recommendationsRouter } from './routes/recommendations';
 import { effectsRouter } from './routes/effects';
 import { authenticate } from './middleware/auth';
 import { startReminderJob } from './services/reminderJob';
+import { assertEnv } from './utils/envCheck';
 
 dotenv.config();
 
@@ -76,6 +77,7 @@ app.use('/effects', authenticate, effectsRouter);
 app.use(errorHandler);
 
 const start = async () => {
+  assertEnv();
   await connectDB();
   startReminderJob();
   app.listen(Number(PORT), '0.0.0.0', () => {
