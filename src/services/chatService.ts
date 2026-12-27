@@ -286,7 +286,7 @@ async function buildEffectRatingsContext(userId: Types.ObjectId): Promise<string
 }
 
 // --- System prompt builder ---
-function buildSystemPrompt(
+export function buildSystemPrompt(
   profile: IHealthProfile | null,
   cabinetItems: ICabinetItem[],
   language: DetectedLanguage,
