@@ -19,8 +19,8 @@ export function checkEnv(env: NodeJS.ProcessEnv = process.env): EnvCheckResult {
 /** Logs warnings for optional vars; exits the process if a required var is missing. */
 export function assertEnv(env: NodeJS.ProcessEnv = process.env): void {
   const { missing, warnings } = checkEnv(env);
-  for (const name of warnings) {
-    console.warn(`[config] Optional env var ${name} is not set; the related feature is disabled or uses a default.`);
+  for (const envVar of warnings) {
+    console.warn(`[config] Optional env var ${envVar} is not set; the related feature is disabled or uses a default.`);
   }
   if (missing.length > 0) {
     console.error(`[config] Missing required environment variable(s): ${missing.join(', ')}. Refusing to start.`);
